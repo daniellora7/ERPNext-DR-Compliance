@@ -2,7 +2,7 @@
 
 Responder en español. **ERPNext RD**: ERPNext + Frappe HR + app `erpnext_rd` (localización RD: NCF, e-CF, DGII, padrón RNC, nómina). Docs: `docs/PLAN.md` (pendientes), `docs/NOTAS-TECNICAS.md` (módulos), `docs/lineamientos-diseno-frappe.md` (interfaz), `docs/marketplace.md`; actualizarlos al cambiar algo.
 
-Versiones: Frappe v16.56.0 (`deploy/Containerfile`), ERPNext v16.54.0, HRMS v16.53.2 (`deploy/apps.json`), MariaDB 11.8, Python 3.14.
+Versiones: Frappe v16.60.2 (`deploy/Containerfile`), ERPNext v16.60.0, HRMS v16.60.0 (`deploy/apps.json`), MariaDB 11.8, Python 3.14.
 
 ## Reglas
 

@@ -25,6 +25,10 @@ Versiones con [versionado semántico](https://semver.org/lang/es/). La rama `ver
 - El TXT del 606, el 607 y el 609 de un período con más de 2,000 facturas se genera en la cola `long`. Al terminar llega una notificación con el enlace, y el archivo queda en los adjuntos de la empresa. Con menos facturas se descarga como antes, sin abrir otra pestaña, y un error se muestra en el escritorio. La vista del reporte ya pasa sola a *prepared report* cuando tarda más de 15 segundos (lo hace Frappe).
 - La consulta de las compras de meses anteriores con retenciones pagadas en el período (606) usa `frappe.qb` en vez de SQL crudo.
 
+### Mantenimiento
+- Imagen Docker con Frappe v16.60.2, ERPNext v16.60.0 y Frappe HR v16.60.0.
+- Panel RD Compliance con frappe-ui 1.2.0, Vue 3.5.46, Vue Router 4.6.5 y Vite 7.3.8.
+
 ## v0.6.0 (2026-11-12)
 
 Monitor de e-CF, portal del empleado, licitaciones del Estado (ofertas y adjudicaciones), ISC, DIOR, zonas francas e incentivos en el IR-2.
