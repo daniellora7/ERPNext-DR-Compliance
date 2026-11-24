@@ -28,6 +28,7 @@ Versiones con [versionado semántico](https://semver.org/lang/es/). La rama `ver
 ### Mantenimiento
 - Imagen Docker con Frappe v16.60.2, ERPNext v16.60.0 y Frappe HR v16.60.0.
 - Panel RD Compliance con frappe-ui 1.2.0, Vue 3.5.46, Vue Router 4.6.5 y Vite 7.3.8.
+- Servicio `flow` en el compose: mantiene corriendo el servidor de Flow, el agente de IA de Frappe, con su socket en el volumen `flow-server` que comparten el backend y los workers. La imagen trae `procps`, que Frappe usa para reconocer ese proceso.
 
 ## v0.6.0 (2026-11-12)
 
