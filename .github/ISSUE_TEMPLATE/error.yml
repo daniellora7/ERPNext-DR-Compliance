@@ -43,7 +43,7 @@ body:
     attributes:
       label: Versiones
       description: De Frappe, ERPNext, Frappe HR y ERPNext RD (en Ayuda → Acerca de).
-      placeholder: "Frappe v16.60.2, ERPNext v16.60.0, Frappe HR v16.60.0, ERPNext RD 0.5.5"
+      placeholder: "Frappe v16.61.0, ERPNext v16.61.0, Frappe HR v16.60.0, ERPNext RD 0.5.5"
     validations:
       required: true
   - type: dropdown
