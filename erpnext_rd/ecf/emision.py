@@ -7,10 +7,18 @@
 - Facturas de consumo (E32) menores al monto del emisor: además del e-CF se arma, firma y envía el
   resumen (RFCE), que la DGII responde en el momento.
 - Contingencia: si la DGII no responde (caída, 5xx, sin conexión) el e-CF ya firmado es válido y queda
-  «En contingencia»; `reintentar_contingencia` lo reenvía, cada vez más espaciado.
-- `consultar_pendientes`: tarea programada que pregunta a la DGII por los envíos «En proceso».
+  «En contingencia»; `reintentar_contingencia` lo reenvía, cada vez más espaciado, en lotes y en orden
+  de firma. Antes de reenviarlo pregunta a la DGII si ya lo recibió (consulta de trackIds), porque un
+  envío que no tuvo respuesta pudo llegar.
+- `consultar_pendientes`: tarea programada que pregunta a la DGII por los envíos «En proceso», cada vez
+  más espaciado; a las `MAXIMO_CONSULTAS` sin estado final se detiene y el envío queda para revisión
+  manual (botón «Consultar a la DGII»).
 - `entregar_a_compradores`: los e-CF aceptados se entregan al comprador si es receptor electrónico
   (directorio de la DGII); su acuse de recibo (ARECF) queda en el envío.
+
+Base de los reintentos: «Estándares de comportamiento esperado en la integración con el sistema» (DGII,
+noviembre de 2026): espera progresiva con condición de parada, verificar el estado antes de reenviar y
+enviar la cola de la contingencia de forma sostenida, no en ráfaga.
 """
 
 import json
@@ -31,8 +39,12 @@ DOCTYPES = ("Sales Invoice", "POS Invoice", "Purchase Invoice")
 ESTADOS_FINALES = ("Aceptado", "Aceptado condicional", "Rechazado")
 ACEPTADOS = ("Aceptado", "Aceptado condicional")
 CONTINGENCIA = "Contingencia"
-# Reintentos en contingencia: 15 min, 30, 1 h, 2 h y luego cada 4 h
+# Reintentos en contingencia y consultas del resultado: 15 min, 30, 1 h, 2 h y luego cada 4 h
 MINUTOS_REINTENTO, MAXIMO_MINUTOS = 15, 240
+# Consultas del resultado sin estado final antes de pasar a revisión manual (unos dos días)
+MAXIMO_CONSULTAS = 15
+# e-CF en contingencia que se reenvían en cada corrida de la tarea (cada 15 minutos)
+LOTE_CONTINGENCIA = 50
 # Tipos con un comprador contribuyente al que se entrega el e-CF (E32 consumo y E46 exportación no)
 TIPOS_CON_COMPRADOR = ("E31", "E33", "E34", "E44", "E45")
 INTENTOS_ENTREGA = 5
@@ -54,6 +66,11 @@ def emisor_de(company: str):
 	if not frappe.db.exists(EMISOR, company):
 		frappe.throw(_("Configure el emisor e-CF de {0} (certificado digital).").format(company))
 	return frappe.get_doc(EMISOR, company)
+
+
+def espera(intentos: int) -> int:
+	"""Minutos hasta el próximo intento: se duplica desde `MINUTOS_REINTENTO` hasta `MAXIMO_MINUTOS`."""
+	return min(MINUTOS_REINTENTO * 2 ** (max(intentos, 1) - 1), MAXIMO_MINUTOS)
 
 
 def rnc_empresa(company: str) -> str:
@@ -159,7 +176,15 @@ def enviar_a_dgii(envio, emisor=None):
 	llave, certificado = emisor.cargar()
 	cliente = ClienteDGII(rnc_empresa(envio.company), llave, certificado, envio.ambiente)
 	try:
-		if envio.es_rfce:
+		recibido = None
+		if envio.estado == CONTINGENCIA and not envio.es_rfce:
+			# Un envío que no tuvo respuesta pudo llegar: no se reenvía lo que la DGII ya tiene
+			recibido = (cliente.consultar_trackids(envio.encf) or [None])[-1]
+		if recibido:
+			respuesta = recibido
+			envio.track_id = recibido["trackId"]
+			envio.estado = estado(recibido.get("estado"))
+		elif envio.es_rfce:
 			respuesta = cliente.enviar_rfce(leer_xml(envio.xml_rfce), envio.encf)
 			envio.estado = estado(respuesta.get("estado"))
 		else:
@@ -170,17 +195,18 @@ def enviar_a_dgii(envio, emisor=None):
 			{
 				"respuesta": json.dumps(respuesta, ensure_ascii=False, indent=1),
 				"mensajes": mensajes(respuesta),
-				"proximo_intento": None,
+				"intentos": 0,
+				# «En proceso»: la primera consulta del resultado va en la próxima corrida de la tarea
+				"proximo_intento": now_datetime() if envio.estado == "En proceso" else None,
 			}
 		)
 	except (ErrorDGII, OSError) as error:
 		if isinstance(error, OSError) or error.sin_servicio:
 			envio.intentos = cint(envio.intentos) + 1
-			espera = min(MINUTOS_REINTENTO * 2 ** (envio.intentos - 1), MAXIMO_MINUTOS)
 			envio.update(
 				{
 					"estado": CONTINGENCIA,
-					"proximo_intento": add_to_date(now_datetime(), minutes=espera),
+					"proximo_intento": add_to_date(now_datetime(), minutes=espera(envio.intentos)),
 					"mensajes": _("La DGII no respondió; se reintenta solo. {0}").format(str(error)),
 				}
 			)
@@ -220,11 +246,13 @@ def _habilitado(company: str) -> bool:
 
 
 def reintentar_contingencia():
-	"""Tarea programada: reenvía los e-CF en contingencia cuya hora de reintento llegó."""
+	"""Tarea programada: reenvía los e-CF en contingencia cuya hora de reintento llegó, en orden de firma
+	y como máximo `LOTE_CONTINGENCIA` por corrida (la cola se envía de forma sostenida)."""
 	for nombre in frappe.get_all(
 		ENVIO,
 		filters={"estado": CONTINGENCIA, "proximo_intento": ("<=", now_datetime())},
-		order_by="proximo_intento",
+		order_by="fecha_firma asc, creation asc",
+		limit=LOTE_CONTINGENCIA,
 		pluck="name",
 	):
 		doc = frappe.get_doc(ENVIO, nombre)
@@ -237,19 +265,31 @@ def reintentar_contingencia():
 
 
 def consultar_pendientes():
-	"""Tarea programada: actualiza los envíos «En proceso» con el resultado de la DGII."""
+	"""Tarea programada: actualiza con el resultado de la DGII los envíos «En proceso» cuya consulta toca."""
 	for envio in frappe.get_all(
-		ENVIO, filters={"estado": "En proceso", "track_id": ("is", "set")}, pluck="name"
+		ENVIO,
+		filters={
+			"estado": "En proceso",
+			"track_id": ("is", "set"),
+			"proximo_intento": ("<=", now_datetime()),
+		},
+		order_by="proximo_intento",
+		pluck="name",
 	):
-		doc = frappe.get_doc(ENVIO, envio)
-		try:
-			llave, certificado = emisor_de(doc.company).cargar()
-			respuesta = ClienteDGII(
-				rnc_empresa(doc.company), llave, certificado, doc.ambiente
-			).consultar_resultado(doc.track_id)
-		except Exception as error:
-			doc.add_comment("Comment", _("No se pudo consultar la DGII: {0}").format(str(error)))
-			continue
+		consultar_resultado(frappe.get_doc(ENVIO, envio))
+
+
+def consultar_resultado(doc):
+	"""Pregunta a la DGII por el trackId. Sin estado final, la próxima consulta espera más; a las
+	`MAXIMO_CONSULTAS` se detiene y el envío queda para revisión manual."""
+	try:
+		llave, certificado = emisor_de(doc.company).cargar()
+		cliente = ClienteDGII(rnc_empresa(doc.company), llave, certificado, doc.ambiente)
+		respuesta = cliente.consultar_resultado(doc.track_id)
+	except Exception as error:
+		respuesta = None
+		doc.mensajes = _("No se pudo consultar la DGII: {0}").format(str(error))
+	if respuesta is not None:
 		doc.estado = estado(respuesta.get("estado"))
 		doc.update(
 			{
@@ -257,7 +297,31 @@ def consultar_pendientes():
 				"mensajes": mensajes(respuesta),
 			}
 		)
-		doc.save(ignore_permissions=True)
+	if doc.estado != "En proceso":
+		doc.update({"intentos": 0, "proximo_intento": None})
+	else:
+		doc.intentos = cint(doc.intentos) + 1
+		if doc.intentos >= MAXIMO_CONSULTAS:
+			doc.proximo_intento = None
+			doc.mensajes = _(
+				"La DGII no dio un estado final después de {0} consultas. Revise el e-CF en la DGII y use "
+				"«Consultar a la DGII» para volver a preguntar."
+			).format(doc.intentos)
+		else:
+			doc.proximo_intento = add_to_date(now_datetime(), minutes=espera(doc.intentos))
+	doc.save(ignore_permissions=True)
+	return doc
+
+
+@frappe.whitelist(methods=["POST"])
+def consultar(envio: str) -> str:
+	"""Botón del Envio ECF «En proceso»: consulta el resultado ahora y reinicia la espera progresiva."""
+	doc = frappe.get_doc(ENVIO, envio)
+	doc.check_permission("write")
+	if doc.estado != "En proceso" or not doc.track_id:
+		frappe.throw(_("Solo se consulta un e-CF que está en proceso en la DGII ({0}).").format(doc.estado))
+	doc.intentos = 0
+	return consultar_resultado(doc).estado
 
 
 # ---------------------------------------------------------------- entrega al comprador
