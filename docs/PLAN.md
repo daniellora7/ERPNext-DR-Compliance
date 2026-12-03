@@ -314,6 +314,14 @@ Objetivo: que los clientes nuevos de la app se certifiquen como emisores con el 
   - Operar como proveedor para terceros exige la certificación como PSFE. La delegación no basta.
   - La delegación no traslada la condición de emisor: el cliente sigue siendo el emisor y responsable. La responsabilidad legal adicional del firmante también queda para el área de Facturación Electrónica.
 - **Decisión (usuario, 2026-12-03):** cada cliente firma con su propio certificado `.p12`. No seremos representantes de los clientes ante la DGII ni firmantes delegados. Motivos: ser representante ata al proveedor al registro tributario de cada cliente, un certificado compartido detiene a toda la cartera si vence o se revoca, y el art. 15 ya prevé que cada cliente tenga su certificado. El servicio incluye el trámite del certificado con la entidad certificadora, su instalación y la renovación a tiempo.
+- **Respuesta de Digifirma (Cámara de Comercio de Santo Domingo, 2026-12-03, por correo):**
+  - El certificado se emite **a nombre del representante legal de la empresa ante la DGII**. Recomiendan no usar empleados ni contadores como titulares. La autorización interna la maneja la empresa.
+  - Se entrega como `.p12` (PKCS#12) con **una sola descarga**. Si se pierde el archivo o la contraseña, hay que comprar otro certificado.
+  - Precio publicado en USD, pagadero en DOP (conversión automática). No aclararon si incluye el ITBIS.
+  - Emisión en unas 12 horas laborables después de la validación de identidad. Avisan al titular 30 días antes del vencimiento y la renovación se hace en su plataforma.
+  - No tienen programa de aliados, precio por volumen ni gestión en nombre de terceros, y no respondieron sobre una API. El cliente hace el trámite y nosotros lo acompañamos con una guía.
+  - En la app: la descripción del campo *Certificado (.p12)* del *Emisor ECF* y la guía de uso piden el representante legal como titular y una copia de respaldo del archivo.
+- **Pendiente (usuario):** confirmar con Digifirma si el precio incluye el ITBIS y si la renovación repite la verificación de identidad.
 - **Pendiente (usuario):** decidir cuándo inscribirse (consultar al contador: cambia sus obligaciones como persona física con negocio). Lo que haría falta en la app para el modelo SaaS (varias empresas por servidor, custodia de certificados, mesa de ayuda) se planifica al decidirlo.
 
 ## Fase 7 — Publicación en el Marketplace de Frappe (más adelante)
