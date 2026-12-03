@@ -6,7 +6,7 @@ from unittest.mock import patch
 import frappe
 from cryptography.hazmat.primitives import serialization
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, add_to_date, now_datetime
+from frappe.utils import add_days, add_to_date, get_datetime, now_datetime
 
 from erpnext_rd.dgii_fiscal.impresion import rd_datos_fiscales
 from erpnext_rd.ecf import conservacion, contingencia, emision, esquemas, firma, monitor, receptor
@@ -70,19 +70,25 @@ def _venta_pos(**otros):
 			.insert()
 			.name
 		)
-	if not frappe.db.exists(
-		"POS Opening Entry", {"pos_profile": perfil_pos, "status": "Open", "docstatus": 1}
-	):
+	# ERPNext exige que la venta caiga el mismo día de la apertura de caja y a esa hora o después.
+	apertura = frappe.db.get_value(
+		"POS Opening Entry",
+		{"pos_profile": perfil_pos, "status": "Open", "docstatus": 1},
+		"period_start_date",
+	)
+	if not apertura:
+		apertura = get_datetime(f"{FECHA} 08:00:00")
 		frappe.get_doc(
 			{
 				"doctype": "POS Opening Entry",
 				"pos_profile": perfil_pos,
 				"company": EMPRESA,
 				"user": frappe.session.user,
-				"period_start_date": now_datetime(),
+				"period_start_date": apertura,
 				"balance_details": [{"mode_of_payment": "Cash", "opening_amount": 0}],
 			}
 		).submit()
+	apertura = get_datetime(apertura)
 	pos = frappe.new_doc("POS Invoice")
 	pos.update(
 		{
@@ -91,7 +97,8 @@ def _venta_pos(**otros):
 			"customer": "_Test Cliente ISC",
 			"is_pos": 1,
 			"set_posting_time": 1,
-			"posting_date": FECHA,
+			"posting_date": apertura.date(),
+			"posting_time": apertura.time(),
 			"items": [{"item_code": SERVICIO, "qty": 1, "rate": 1000}],
 			"company_address_display": "Av. 27 de Febrero 1, Santo Domingo",
 			**otros,
