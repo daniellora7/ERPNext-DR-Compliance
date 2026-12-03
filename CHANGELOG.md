@@ -13,6 +13,7 @@ Versiones con [versionado semántico](https://semver.org/lang/es/). La rama `ver
 - El perfil tributario tiene el campo *Sector económico*. El sector agropecuario queda exento del impuesto sobre los activos y el aviso de retenciones de las entidades del Estado ya no espera el 5% (Ley 30-26, arts. 32 y 17).
 - **RZF-01 de las zonas francas industriales**: reporte *Resumen RZF-01 DGII* con las ventas del mes a zonas francas y al mercado local, y el 3.5% de ISR (tasa en *Configuración DGII*), con su recordatorio del día 15.
 - **Cuadre fiscal IR-1** (Fase 8.8) para la persona física con negocio del régimen ordinario: casillas 1 a 17 del instructivo de la DGII, con los ingresos y el beneficio de la contabilidad, los topes de los gastos en educación, la escala de personas físicas del año, la base de anticipos en tres cuotas y el recordatorio del 31 de marzo.
+- El correo de recordatorios avisa del **vencimiento del certificado digital del emisor e-CF**: los lunes desde 30 días antes y todos los días en la última semana, y también si ya venció.
 - Recordatorio semanal del **HID-01** (ISC de hidrocarburos), cada jueves, para las empresas que marcan combustibles en su perfil.
 
 ### Corregido
