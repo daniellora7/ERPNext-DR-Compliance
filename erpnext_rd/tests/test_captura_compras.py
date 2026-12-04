@@ -326,6 +326,28 @@ class TestCapturaCompras(BaseCaptura):
 		# El mismo e-CF otra vez es un duplicado
 		self.assertRaises(frappe.ValidationError, recepcion.cargar_xml, archivo.file_url)
 
+	def test_carga_manual_solo_lee_el_archivo_recien_subido(self):
+		"""No lee archivos de otro usuario ni adjuntos a otro documento (podrían ser privados)."""
+		antes = frappe.db.count(recepcion.RECIBIDO)
+		xml = self.xml("E310000001013", [self.linea(1, "Envase", 2500)])
+		ajeno = frappe.get_doc(
+			{"doctype": "File", "file_name": "ajeno.xml", "content": xml, "is_private": 1}
+		).insert()
+		frappe.db.set_value("File", ajeno.name, "owner", "Guest")
+		adjunto = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": "adjunto.xml",
+				"content": xml,
+				"is_private": 1,
+				"attached_to_doctype": "Company",
+				"attached_to_name": EMPRESA,
+			}
+		).insert()
+		for archivo in (ajeno, adjunto):
+			self.assertRaises(frappe.PermissionError, recepcion.cargar_xml, archivo.file_url)
+		self.assertEqual(frappe.db.count(recepcion.RECIBIDO), antes)
+
 	def test_empresa_no_rd_no_convierte(self):
 		recibido = self.recibir(self.xml("E310000001011", [self.linea(1, "Envase", 2500)]))
 		with patch("erpnext_rd.captura_compras.convertir.es_empresa_rd", return_value=False):
