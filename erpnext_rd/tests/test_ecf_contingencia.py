@@ -383,3 +383,19 @@ class TestCertificadoFirmante(IntegrationTestCase):
 			for _i in range(30):
 				semilla()
 			self.assertRaises(frappe.RateLimitExceededError, semilla)
+
+	def test_tope_total_aunque_cambie_la_ip(self):
+		"""Rotar X-Forwarded-For da una IP nueva en cada petición: el tope total no depende de la IP."""
+		_metodo, semilla = receptor.RUTAS["fe/autenticacion/api/semilla"]
+		peticion = frappe._dict(method="GET")
+		with (
+			patch.object(frappe.local, "request", peticion, create=True),
+			patch.object(receptor, "TOPE_TOTAL_AUTENTICACION", 5),
+			# Un minuto propio de la prueba: el contador no arrastra peticiones de otra
+			patch.object(receptor, "_minuto", return_value=f"prueba-{frappe.generate_hash(length=10)}"),
+		):
+			for _i in range(5):
+				with patch.object(frappe.local, "request_ip", frappe.generate_hash(length=10), create=True):
+					semilla()
+			with patch.object(frappe.local, "request_ip", frappe.generate_hash(length=10), create=True):
+				self.assertRaises(frappe.RateLimitExceededError, semilla)
