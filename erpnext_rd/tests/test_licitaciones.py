@@ -60,6 +60,14 @@ def api_falsa(ruta: str, **parametros) -> list[dict]:
 	return []
 
 
+def solo_el_perfil_de_la_prueba():
+	"""Patch de `proveedor.activos` que deja fuera los perfiles reales del sitio."""
+	original = proveedor.activos
+	return patch.object(
+		proveedor, "activos", side_effect=lambda **f: [n for n in original(**f) if n == EMPRESA]
+	)
+
+
 def crear_empresa():
 	"""Empresa RD de prueba (la usan también los tests de procesos)."""
 	if not frappe.db.exists("Company", EMPRESA):
@@ -118,10 +126,12 @@ class TestPerfilProveedorEstado(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.db.savepoint("proveedor_estado")
-		# Solo el perfil de la prueba: los del sitio se desactivan (se deshace en el tearDown)
-		frappe.db.set_value(proveedor.DOCTYPE, {"name": ("!=", EMPRESA)}, "habilitado", 0)
+		# Solo el perfil de la prueba, no los del sitio (sin tocarlos)
+		self.solo_la_prueba = solo_el_perfil_de_la_prueba()
+		self.solo_la_prueba.start()
 
 	def tearDown(self):
+		self.solo_la_prueba.stop()
 		frappe.db.rollback(save_point="proveedor_estado")
 		frappe.clear_document_cache(proveedor.DOCTYPE, EMPRESA)
 

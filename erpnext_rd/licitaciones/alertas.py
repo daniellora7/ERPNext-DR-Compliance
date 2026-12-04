@@ -218,9 +218,7 @@ def enviar_alertas(ahora: datetime | None = None) -> int:
 	dias = cint(conf.dias_aviso_cierre)
 	dias_garantias = cint(conf.dias_aviso_garantias)
 	enviados = 0
-	for nombre in frappe.get_all(
-		proveedor.DOCTYPE, filters={"habilitado": 1, "alertas_activas": 1}, pluck="name"
-	):
+	for nombre in proveedor.activos(alertas_activas=1):
 		perfil = frappe.get_doc(proveedor.DOCTYPE, nombre)
 		# Los procesos que ya tienen oferta de la empresa van en «Sus ofertas», no como procesos
 		con_oferta = set(

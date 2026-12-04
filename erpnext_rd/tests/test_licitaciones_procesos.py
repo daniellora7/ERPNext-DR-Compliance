@@ -11,7 +11,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, get_datetime, now_datetime
 
 from erpnext_rd.licitaciones import alertas, api_dgcp, procesos, proveedor
-from erpnext_rd.tests.test_licitaciones import EMPRESA, crear_empresa
+from erpnext_rd.tests.test_licitaciones import EMPRESA, crear_empresa, solo_el_perfil_de_la_prueba
 
 
 def utc(dt: datetime) -> str:
@@ -98,8 +98,9 @@ class TestProcesosCompraDGCP(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.db.savepoint("procesos_dgcp")
-		# Solo el perfil de la prueba: los del sitio se desactivan (se deshace en el tearDown)
-		frappe.db.set_value(proveedor.DOCTYPE, {"name": ("!=", EMPRESA)}, "habilitado", 0)
+		# Solo el perfil de la prueba, no los del sitio (sin tocarlos)
+		self.solo_la_prueba = solo_el_perfil_de_la_prueba()
+		self.solo_la_prueba.start()
 		self.perfil = frappe.get_doc(
 			{
 				"doctype": proveedor.DOCTYPE,
@@ -121,6 +122,7 @@ class TestProcesosCompraDGCP(IntegrationTestCase):
 	def tearDown(self):
 		self.commit.stop()
 		self.zona.stop()
+		self.solo_la_prueba.stop()
 		frappe.db.rollback(save_point="procesos_dgcp")
 		frappe.clear_document_cache(proveedor.DOCTYPE, EMPRESA)
 
@@ -129,6 +131,9 @@ class TestProcesosCompraDGCP(IntegrationTestCase):
 		with (
 			patch.object(api_dgcp, "consultar", side_effect=api),
 			patch.object(procesos, "now_datetime", return_value=AHORA),
+			# Los abiertos reales del sitio también se consultan (la API simulada no los trae y no se
+			# tocan): sin el límite, los de la prueba podrían quedar fuera de los 200 más recientes
+			patch.object(procesos, "MAXIMO_ACTUALIZACIONES", 100000),
 		):
 			return procesos.sincronizar(), api
 
@@ -177,9 +182,9 @@ class TestProcesosCompraDGCP(IntegrationTestCase):
 
 	def test_sin_perfiles_activos_no_consulta(self):
 		frappe.db.set_value(proveedor.DOCTYPE, EMPRESA, "habilitado", 0)
-		# Tampoco hay procesos abiertos seguidos (se deshace en el tearDown)
-		frappe.db.delete(procesos.DOCTYPE, {"estado_proceso": ("in", procesos.ESTADOS_ABIERTOS)})
-		resultado, api = self._sincronizar()
+		# Tampoco hay procesos abiertos seguidos
+		with patch.object(procesos, "hay_abiertos", return_value=False):
+			resultado, api = self._sincronizar()
 		self.assertEqual(resultado, {"nuevos": 0, "actualizados": 0})
 		self.assertEqual(api.consultas, [])
 

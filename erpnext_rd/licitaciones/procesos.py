@@ -72,7 +72,7 @@ def _si(valor) -> int:
 
 def familias_por_empresa() -> dict[str, set[str]]:
 	"""{familia UNSPSC: {empresas}} de los perfiles de proveedor activos."""
-	activos = frappe.get_all(proveedor.DOCTYPE, filters={"habilitado": 1}, pluck="name")
+	activos = proveedor.activos()
 	familias = defaultdict(set)
 	for r in frappe.get_all(
 		"Rubro Proveedor Estado",
@@ -161,6 +161,11 @@ def guardar(fila: dict, articulos: list[dict] | None, empresas: dict[str, set[st
 	return doc, not existe
 
 
+def hay_abiertos() -> bool:
+	"""Hay procesos guardados que todavía pueden cambiar (de los rubros o seguidos desde la búsqueda)."""
+	return bool(frappe.db.exists(DOCTYPE, {"estado_proceso": ("in", ESTADOS_ABIERTOS)}))
+
+
 def corte_de_sincronizacion(conf) -> datetime:
 	if conf.ultima_sincronizacion:
 		return get_datetime(conf.ultima_sincronizacion) - timedelta(days=MARGEN_DIAS)
@@ -175,7 +180,7 @@ def sincronizar() -> dict:
 	conf = frappe.get_single(CONFIGURACION)
 	familias = familias_por_empresa()
 	resultado = {"nuevos": 0, "actualizados": 0}
-	if not familias and not frappe.db.exists(DOCTYPE, {"estado_proceso": ("in", ESTADOS_ABIERTOS)}):
+	if not familias and not hay_abiertos():
 		return resultado
 	inicio = now_datetime()
 	corte = corte_de_sincronizacion(conf)
@@ -241,9 +246,7 @@ def tarea_sincronizar():
 def encolar():
 	"""Tarea programada: pasa a la cola long (una sola a la vez). Sin perfiles activos ni procesos
 	abiertos guardados no hace nada."""
-	if not frappe.db.exists(proveedor.DOCTYPE, {"habilitado": 1}) and not frappe.db.exists(
-		DOCTYPE, {"estado_proceso": ("in", ESTADOS_ABIERTOS)}
-	):
+	if not frappe.db.exists(proveedor.DOCTYPE, {"habilitado": 1}) and not hay_abiertos():
 		return
 	frappe.enqueue(
 		"erpnext_rd.licitaciones.procesos.tarea_sincronizar",
@@ -258,8 +261,8 @@ def encolar():
 @frappe.whitelist(methods=["POST"])
 def sincronizar_ahora() -> str:
 	frappe.only_for(("System Manager", "Sales Manager"))
-	if not frappe.db.exists(proveedor.DOCTYPE, {"habilitado": 1}):
-		frappe.throw(_("No hay perfiles de proveedor del Estado activos con rubros."))
+	if not frappe.db.exists(proveedor.DOCTYPE, {"habilitado": 1}) and not hay_abiertos():
+		frappe.throw(_("No hay perfiles de proveedor del Estado activos ni procesos seguidos."))
 	encolar()
 	return _("Descarga de procesos en cola. Puede tardar algunos minutos.")
 

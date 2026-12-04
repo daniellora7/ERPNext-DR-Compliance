@@ -102,9 +102,14 @@ def consultar_rpe(company: str) -> dict:
 	return {"rpe": doc.rpe, "estado": doc.estado_rpe, "rubros": len(doc.rubros)}
 
 
+def activos(**filtros) -> list[str]:
+	"""Perfiles habilitados (el nombre es la empresa)."""
+	return frappe.get_all(DOCTYPE, filters={"habilitado": 1, **filtros}, pluck="name")
+
+
 def actualizar_perfiles():
 	"""Tarea semanal: actualiza el RPE de los perfiles activos. Un error no detiene a los demás."""
-	for company in frappe.get_all(DOCTYPE, filters={"habilitado": 1}, pluck="company"):
+	for company in activos():
 		try:
 			actualizar_rpe(company)
 			frappe.db.commit()  # nosemgrep: frappe-manual-commit
