@@ -60,12 +60,34 @@ def api_falsa(ruta: str, **parametros) -> list[dict]:
 	return []
 
 
-def solo_el_perfil_de_la_prueba():
-	"""Patch de `proveedor.activos` que deja fuera los perfiles reales del sitio."""
-	original = proveedor.activos
-	return patch.object(
-		proveedor, "activos", side_effect=lambda **f: [n for n in original(**f) if n == EMPRESA]
-	)
+class _SoloLaPrueba:
+	"""Patches que dejan fuera los perfiles y las ofertas reales del sitio (sin tocarlos)."""
+
+	def __init__(self):
+		from erpnext_rd.licitaciones import adjudicaciones
+
+		activos, seguidos = proveedor.activos, adjudicaciones.seguidos
+		self.parches = [
+			patch.object(
+				proveedor, "activos", side_effect=lambda **f: [n for n in activos(**f) if n == EMPRESA]
+			),
+			# Los procesos de las pruebas empiezan con _T
+			patch.object(
+				adjudicaciones, "seguidos", side_effect=lambda: [c for c in seguidos() if c.startswith("_T")]
+			),
+		]
+
+	def start(self):
+		for p in self.parches:
+			p.start()
+
+	def stop(self):
+		for p in self.parches:
+			p.stop()
+
+
+def solo_el_perfil_de_la_prueba() -> _SoloLaPrueba:
+	return _SoloLaPrueba()
 
 
 def crear_empresa():

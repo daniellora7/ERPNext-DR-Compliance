@@ -12,7 +12,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 
 from erpnext_rd.licitaciones import adjudicaciones, ofertas, procesos, proveedor
-from erpnext_rd.tests.test_licitaciones import EMPRESA, crear_empresa
+from erpnext_rd.tests.test_licitaciones import EMPRESA, crear_empresa, solo_el_perfil_de_la_prueba
 from erpnext_rd.tests.test_licitaciones_ofertas import PROCESO, crear_proceso
 
 RPE_PROPIO, RPE_OTRO = "99001", "88002"
@@ -45,6 +45,9 @@ class TestAdjudicaciones(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.db.savepoint("adjudicaciones")
+		# Sin los perfiles ni las ofertas reales del sitio
+		self.solo_la_prueba = solo_el_perfil_de_la_prueba()
+		self.solo_la_prueba.start()
 		frappe.get_doc(
 			{
 				"doctype": proveedor.DOCTYPE,
@@ -62,6 +65,7 @@ class TestAdjudicaciones(IntegrationTestCase):
 	def tearDown(self):
 		self.commit.stop()
 		self.tasa.stop()
+		self.solo_la_prueba.stop()
 		frappe.db.rollback(save_point="adjudicaciones")
 		frappe.clear_document_cache(proveedor.DOCTYPE, EMPRESA)
 
