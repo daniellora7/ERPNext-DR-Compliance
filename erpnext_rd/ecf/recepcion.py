@@ -480,10 +480,13 @@ def verificar_recibidos():
 		limit=LOTE_VERIFICACION,
 	):
 		doc = frappe.get_doc(RECIBIDO, nombre)
+		# Si falla, se deshace solo lo de este e-CF y los demás siguen
+		frappe.db.savepoint("erpnext_rd_recibidos")
 		try:
 			verificar_en_dgii(doc)
 			doc.save(ignore_permissions=True)
 		except Exception:
+			frappe.db.rollback(save_point="erpnext_rd_recibidos")
 			doc.log_error(_("Verificación en la DGII del e-CF recibido"))
 
 
