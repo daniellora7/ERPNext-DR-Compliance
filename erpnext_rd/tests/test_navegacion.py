@@ -197,5 +197,13 @@ class TestEspanolDominicano(unittest.TestCase):
 		self.assertEqual(es_do.get("Delivery Note"), "Conduce")
 		self.assertEqual(es_do.get("Tax ID"), "RNC / Cédula")
 		self.assertNotEqual(es.get("Delivery Note"), "Conduce")
+		self.assertEqual(es_do.get("Designation"), "Puesto")
+		self.assertEqual(es_do.get("Salary Slip"), "Volante de pago")
+		self.assertEqual(es_do.get("Employee Checkin"), "Ponche del empleado")
+		self.assertEqual(es_do.get("Purchase Receipt"), "Recepción de mercancía")
+		self.assertEqual(es_do.get("Lead"), "Cliente potencial")
+		# El español neutro también se corrige (Branch salía como «Especialidad»)
+		self.assertEqual(es.get("Branch"), "Sucursal")
+		self.assertEqual(es.get("Item"), "Artículo")
 		# Lo que no cambia en RD sale del español
 		self.assertEqual(es_do.get("Leave Application"), es.get("Leave Application"))
