@@ -41,6 +41,8 @@ class TestSidebarRDCompliance(unittest.TestCase):
 
 		configuracion = etiquetas[etiquetas.index("Configuración") + 1 :]
 		self.assertIn("Recepción de e-CF", configuracion)
+		# Las secuencias se registran pocas veces al año: van con los tipos de comprobante
+		self.assertEqual(configuracion[1:3], ["Tipos de comprobante", "Secuencias NCF"])
 		self.assertIn("Configuración de licitaciones", configuracion)
 		self.assertEqual(configuracion[-1], "Set de pruebas e-CF")
 

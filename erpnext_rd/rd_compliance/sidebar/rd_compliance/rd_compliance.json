@@ -75,22 +75,6 @@
    "child": 0,
    "collapsible": 1,
    "hidden": 0,
-   "icon": "receipt-text",
-   "indent": 0,
-   "is_default_module": 0,
-   "keep_closed": 0,
-   "open_in_new_tab": 0,
-   "show_arrow": 0,
-   "link_type": "DocType",
-   "label": "Secuencias NCF",
-   "link_to": "Secuencia NCF",
-   "type": "Link"
-  },
-  {
-   "added": 0,
-   "child": 0,
-   "collapsible": 1,
-   "hidden": 0,
    "icon": "circle-slash",
    "indent": 0,
    "is_default_module": 0,
@@ -463,8 +447,24 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "link_type": "DocType",
-   "label": "Perfiles tributarios",
-   "link_to": "Perfil Tributario RD",
+   "label": "Tipos de comprobante",
+   "link_to": "Tipo Comprobante Fiscal",
+   "type": "Link"
+  },
+  {
+   "added": 0,
+   "child": 1,
+   "collapsible": 1,
+   "hidden": 0,
+   "icon": "receipt-text",
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "link_type": "DocType",
+   "label": "Secuencias NCF",
+   "link_to": "Secuencia NCF",
    "type": "Link"
   },
   {
@@ -479,8 +479,8 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "link_type": "DocType",
-   "label": "Tipos de comprobante",
-   "link_to": "Tipo Comprobante Fiscal",
+   "label": "Perfiles tributarios",
+   "link_to": "Perfil Tributario RD",
    "type": "Link"
   },
   {
@@ -564,7 +564,7 @@
    "type": "Link"
   }
  ],
- "modified": "2026-12-04 11:00:00.000000",
+ "modified": "2026-12-04 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "RD Compliance",
  "name": "RD Compliance",
