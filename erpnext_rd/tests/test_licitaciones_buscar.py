@@ -174,3 +174,10 @@ class TestBuscarLicitaciones(IntegrationTestCase):
 			self.assertRaises(frappe.ValidationError),
 		):
 			buscar.seguir("_T-NO-EXISTE", EMPRESA)
+
+	def test_solo_enlaces_web(self):
+		"""Las URLs de la API van a enlaces: «javascript:» no pasa."""
+		fila = fila_proceso(PUBLICADO, AHORA, url="javascript:alert(1)")
+		self.assertIsNone(buscar._resumir(fila)["url"])
+		fila["url"] = "https://comunidad.comprasdominicana.gob.do/proceso"
+		self.assertEqual(buscar._resumir(fila)["url"], fila["url"])

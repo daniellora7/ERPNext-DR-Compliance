@@ -17,7 +17,7 @@ from frappe import _
 from frappe.utils import add_days, cint, convert_utc_to_system_timezone, get_datetime, now_datetime
 
 from erpnext_rd.licitaciones import api_dgcp, ofertas, proveedor
-from erpnext_rd.utils import es_si
+from erpnext_rd.utils import es_si, url_web
 
 DOCTYPE = "Proceso Compra DGCP"
 CONFIGURACION = "Configuracion Licitaciones"
@@ -122,6 +122,7 @@ def guardar(fila: dict, articulos: list[dict] | None, empresas: dict[str, set[st
 	doc.codigo_proceso = codigo
 	for campo in CAMPOS_TEXTO:
 		doc.set(campo, (fila.get(campo) or "").strip() or None)
+	doc.url = url_web(doc.url)
 	for campo in CAMPOS_FECHA:
 		doc.set(campo, fecha_local(fila.get(campo)))
 	doc.codigo_unidad_compra = cint(fila.get("codigo_unidad_compra"))
@@ -278,7 +279,7 @@ def documentos(codigo_proceso: str) -> list[dict]:
 				"nombre": f.get("nombre_documento"),
 				"tipo": f.get("tipo_documento"),
 				"fecha": fecha_local(f.get("fecha_carga_archivo")),
-				"url": f.get("url_documento"),
+				"url": url_web(f.get("url_documento")),
 			}
 			for f in filas
 		),

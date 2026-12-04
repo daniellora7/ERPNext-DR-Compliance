@@ -19,7 +19,7 @@ from frappe import _
 from frappe.utils import cint, getdate, now_datetime, today
 
 from erpnext_rd.licitaciones import api_dgcp, procesos
-from erpnext_rd.utils import es_si, sin_tildes
+from erpnext_rd.utils import es_si, sin_tildes, url_web
 
 DOCTYPE = procesos.DOCTYPE
 ROLES = ("Sales Manager", "Sales User", "System Manager")
@@ -66,6 +66,7 @@ def _resumir(fila: dict) -> dict:
 		fecha = procesos.fecha_local(fila.get(campo))
 		resumen[campo] = fecha.isoformat(sep=" ") if fecha else None
 	resumen["dirigido_mipymes"] = es_si(fila.get("dirigido_mipymes"))
+	resumen["url"] = url_web(fila.get("url"))
 	return resumen
 
 

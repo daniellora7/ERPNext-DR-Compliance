@@ -43,3 +43,10 @@ def archivo_subido(file_url: str):
 	if not nombre:
 		frappe.throw(_("No se encontró el archivo subido."), frappe.PermissionError)
 	return frappe.get_doc("File", nombre)
+
+
+def url_web(valor: str | None) -> str | None:
+	"""La URL si es http o https; None en otro caso. Las URLs de APIs externas van a enlaces de la
+	interfaz: un «javascript:» correría código en la sesión del usuario."""
+	valor = (valor or "").strip()
+	return valor if valor.lower().startswith(("https://", "http://")) else None
