@@ -7,6 +7,7 @@ Respuesta: {"hasError", "payload": {"content": [...] | null, "message"}, "page",
 """
 
 import time
+from datetime import date, timedelta
 
 import requests
 
@@ -16,6 +17,8 @@ REINTENTOS = 3
 # Espera máxima cuando se agota el límite por minuto
 ESPERA_MAXIMA = 65
 LIMITE_PAGINA = 1000
+# /procesos por rangos de fechas: con rangos largos la API falla más a menudo
+VENTANA_DIAS = 5
 ENCABEZADOS = {"User-Agent": "ERPNext-RD", "Accept": "application/json"}
 
 
@@ -69,3 +72,40 @@ def proveedor(numero_documento: str) -> dict | None:
 def rubros(rpe: int | str) -> list[dict]:
 	"""Familias UNSPSC registradas del proveedor: [{"familia_unspsc", "descripcion"}]."""
 	return todas("proveedores/rubro", rpe=rpe)
+
+
+def ventanas(desde: date, hasta: date, dias: int = VENTANA_DIAS) -> list[tuple[date, date]]:
+	"""Rangos [inicio, fin) de `dias` días entre `desde` y `hasta` (incluido), del más reciente al más viejo."""
+	fin = hasta + timedelta(days=1)
+	rangos = []
+	while fin > desde:
+		inicio = max(desde, fin - timedelta(days=dias))
+		rangos.append((inicio, fin))
+		fin = inicio
+	return rangos
+
+
+def procesos_entre(desde: date, hasta: date, **filtros) -> tuple[list[dict], list[date]]:
+	"""Procesos publicados entre `desde` y `hasta` (incluidos) y los días que la API no entregó.
+
+	La API responde siempre con error en algunos días (visto el 2026-12-04: el 5 y el 6 de noviembre de
+	2026, aun pedidos día por día): un registro dañado hace fallar todo el rango que lo incluye. La
+	ventana que falla se pide día por día y los días que siguen fallando se devuelven aparte."""
+	filas, fallidos = [], []
+	for inicio, fin in ventanas(desde, hasta):
+		try:
+			filas += todas("procesos", startdate=inicio.isoformat(), enddate=fin.isoformat(), **filtros)
+			continue
+		except ErrorAPIDGCP:
+			pass
+		dia = inicio
+		while dia < fin:
+			siguiente = dia + timedelta(days=1)
+			try:
+				filas += todas(
+					"procesos", startdate=dia.isoformat(), enddate=siguiente.isoformat(), **filtros
+				)
+			except ErrorAPIDGCP:
+				fallidos.append(dia)
+			dia = siguiente
+	return filas, fallidos

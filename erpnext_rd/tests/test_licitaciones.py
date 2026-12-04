@@ -118,6 +118,8 @@ class TestPerfilProveedorEstado(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.db.savepoint("proveedor_estado")
+		# Solo el perfil de la prueba: los del sitio se desactivan (se deshace en el tearDown)
+		frappe.db.set_value(proveedor.DOCTYPE, {"name": ("!=", EMPRESA)}, "habilitado", 0)
 
 	def tearDown(self):
 		frappe.db.rollback(save_point="proveedor_estado")

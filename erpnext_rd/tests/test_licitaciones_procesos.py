@@ -98,6 +98,8 @@ class TestProcesosCompraDGCP(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.db.savepoint("procesos_dgcp")
+		# Solo el perfil de la prueba: los del sitio se desactivan (se deshace en el tearDown)
+		frappe.db.set_value(proveedor.DOCTYPE, {"name": ("!=", EMPRESA)}, "habilitado", 0)
 		self.perfil = frappe.get_doc(
 			{
 				"doctype": proveedor.DOCTYPE,
@@ -175,6 +177,8 @@ class TestProcesosCompraDGCP(IntegrationTestCase):
 
 	def test_sin_perfiles_activos_no_consulta(self):
 		frappe.db.set_value(proveedor.DOCTYPE, EMPRESA, "habilitado", 0)
+		# Tampoco hay procesos abiertos seguidos (se deshace en el tearDown)
+		frappe.db.delete(procesos.DOCTYPE, {"estado_proceso": ("in", procesos.ESTADOS_ABIERTOS)})
 		resultado, api = self._sincronizar()
 		self.assertEqual(resultado, {"nuevos": 0, "actualizados": 0})
 		self.assertEqual(api.consultas, [])

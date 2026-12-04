@@ -100,8 +100,21 @@ def codigos_por_familia(familia: str, corte: datetime) -> set[str]:
 
 
 def procesos_desde(corte: datetime) -> dict[str, dict]:
-	filas = api_dgcp.todas("procesos", startdate=corte.date().isoformat())
+	"""Detalle de los procesos publicados desde el corte. Los de los días que la API no entrega se piden
+	después uno a uno (`detalle_de`)."""
+	filas, _fallidos = api_dgcp.procesos_entre(corte.date(), now_datetime().date())
 	return {f["codigo_proceso"]: f for f in filas if f.get("codigo_proceso")}
+
+
+def detalle_de(codigo: str, detalle: dict[str, dict]) -> dict | None:
+	"""La fila del proceso: del detalle ya descargado o, si no está, consultada sola. None si la API no la
+	entrega (registro dañado en la DGCP): ese proceso se intenta otra vez en la próxima corrida."""
+	if codigo in detalle:
+		return detalle[codigo]
+	try:
+		return next(iter(api_dgcp.consultar("procesos", proceso=codigo)), None)
+	except api_dgcp.ErrorAPIDGCP:
+		return None
 
 
 def guardar(fila: dict, articulos: list[dict] | None, empresas: dict[str, set[str]]):
@@ -157,11 +170,12 @@ def corte_de_sincronizacion(conf) -> datetime:
 
 
 def sincronizar() -> dict:
-	"""Descarga los procesos nuevos de los rubros de las empresas y actualiza los abiertos."""
+	"""Descarga los procesos nuevos de los rubros de las empresas y actualiza los abiertos (también los
+	que se siguen desde «Buscar licitaciones», aunque la empresa no tenga perfil)."""
 	conf = frappe.get_single(CONFIGURACION)
 	familias = familias_por_empresa()
 	resultado = {"nuevos": 0, "actualizados": 0}
-	if not familias:
+	if not familias and not frappe.db.exists(DOCTYPE, {"estado_proceso": ("in", ESTADOS_ABIERTOS)}):
 		return resultado
 	inicio = now_datetime()
 	corte = corte_de_sincronizacion(conf)
@@ -176,7 +190,7 @@ def sincronizar() -> dict:
 	# 2. Detalle de esos procesos
 	detalle = procesos_desde(corte) if coincidencias else {}
 	for codigo, empresas in coincidencias.items():
-		fila = detalle.get(codigo) or next(iter(api_dgcp.consultar("procesos", proceso=codigo)), None)
+		fila = detalle_de(codigo, detalle)
 		if not fila:
 			continue
 		nuevo = not frappe.db.exists(DOCTYPE, codigo)
@@ -194,7 +208,7 @@ def sincronizar() -> dict:
 		pluck="name",
 	)
 	for codigo in abiertos:
-		fila = detalle.get(codigo) or next(iter(api_dgcp.consultar("procesos", proceso=codigo)), None)
+		fila = detalle_de(codigo, detalle)
 		if fila:
 			guardar(fila, None, {})
 			resultado["actualizados"] += 1
@@ -225,8 +239,11 @@ def tarea_sincronizar():
 
 
 def encolar():
-	"""Tarea programada: pasa a la cola long (una sola a la vez). Sin perfiles activos no hace nada."""
-	if not frappe.db.exists(proveedor.DOCTYPE, {"habilitado": 1}):
+	"""Tarea programada: pasa a la cola long (una sola a la vez). Sin perfiles activos ni procesos
+	abiertos guardados no hace nada."""
+	if not frappe.db.exists(proveedor.DOCTYPE, {"habilitado": 1}) and not frappe.db.exists(
+		DOCTYPE, {"estado_proceso": ("in", ESTADOS_ABIERTOS)}
+	):
 		return
 	frappe.enqueue(
 		"erpnext_rd.licitaciones.procesos.tarea_sincronizar",
