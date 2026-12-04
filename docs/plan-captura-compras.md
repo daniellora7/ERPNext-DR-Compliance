@@ -193,7 +193,7 @@ Ruta nueva en el frontend existente: `/rd-compliance/escanear`, con frappe-ui y 
 - `completar(name: str, total_itbis: float, rd_tipo_bienes_servicios: str | None = None) -> dict`
 - `mis_capturas(limit: int = 20) -> list`
 
-**En el escritorio**: lista de *Captura Compra* con filtros por estado y el botón **Crear factura de compra**. El sidebar de RD Compliance agrega **Escanear facturas** (abre la PWA) y **Capturas**.
+**En el escritorio**: lista de *Captura Compra* con filtros por estado y el botón **Crear factura de compra**. El sidebar de RD Compliance agrega **Capturas de compras**; la lista tiene el botón **Escanear**, que abre la PWA (desde el 2026-12-04 el escáner no va en el sidebar).
 
 ### 2.4 Pruebas
 
