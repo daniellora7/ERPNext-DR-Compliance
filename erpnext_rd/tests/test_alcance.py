@@ -4,6 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from erpnext_rd.rd_compliance import alcance
+from erpnext_rd.tests.utils import config_temporal
 
 # País sin configuración regional en ERPNext: la de EE. UU. crea campos (DDL, commit implícito) con la
 # primera empresa de ese país y en un sitio nuevo se perdía el savepoint de la prueba
@@ -78,7 +79,7 @@ class TestAlcancePorEmpresa(IntegrationTestCase):
 	def test_idioma_una_sola_vez(self):
 		frappe.db.set_default(alcance.CLAVE_IDIOMA, "")
 		frappe.db.set_value("User", USUARIO, "language", "en")
-		frappe.db.set_single_value("System Settings", "language", "en")
+		config_temporal(self, "System Settings", "language", "en")
 		alcance.idioma_inicial()
 		# Hay una empresa de México: el sitio no cambia, el usuario (todas sus empresas) tampoco
 		self.assertEqual(frappe.db.get_single_value("System Settings", "language"), "en")

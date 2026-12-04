@@ -15,6 +15,7 @@ from erpnext_rd.dgii_fiscal.validaciones import es_rnc_valido
 from erpnext_rd.ecf import esquemas, firma, recepcion
 from erpnext_rd.tests.test_ecf import certificado_de_prueba, datos_e31
 from erpnext_rd.tests.test_ecf_intercambio import dgii
+from erpnext_rd.tests.utils import config_temporal
 
 EMPRESA = "_Test Captura RD"
 RNC_EMPRESA = "130000018"
@@ -69,7 +70,7 @@ class BaseCaptura(IntegrationTestCase):
 				}
 			).insert()
 		cls.llave, cls.cert = firma.cargar_certificado(certificado_de_prueba(), "prueba")
-		frappe.db.set_single_value("Configuracion DGII", "ambiente_ecf", "TesteCF")
+		config_temporal(cls, "Configuracion DGII", "ambiente_ecf", "TesteCF")
 
 		cls.proveedor = frappe.db.get_value("Supplier", {"tax_id": RNC_PROVEEDOR}) or (
 			frappe.get_doc(
