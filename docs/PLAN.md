@@ -367,6 +367,8 @@ Reutilizar: frappe_docker (`images/layered/Containerfile`, `pwd.yml`, `.devconta
 - Fase 4: enviar e-CF de prueba en **TesteCF** y verificar estado "Aceptado"; luego completar set de CerteCF.
 - Fase 5: nómina de prueba con empleados cuyos montos se cotejan contra la calculadora de la TSS/DGII.
 
+- Auditoría del código (2026-12-04, guía de revisión de Frappe): arreglados el permiso de la carga manual de e-CF, las tareas programadas sin punto de restauración, las pruebas que cambiaban la configuración real, consultas repetidas del ISC, índices y código repetido (ver NOTAS-TECNICAS, «Convenciones del código»). Pendiente con datos reales: el panel arma los formatos 606 a 609 del mes en cada carga (hoy ~0,1 s; unos 4 ms por factura). Si una empresa pasa de unas 500 facturas al mes, guardar el resumen en caché por empresa y período.
+
 ## Orden de ejecución propuesto
 Empezar por Fase 0 + Fase 1 (ERPNext 16.50 + HRMS corriendo primero en Docker local, luego en Dokploy con el repo y CI/CD listos), luego 2 → 3 → 4 → 5 de forma incremental, con un tag por fase.
 

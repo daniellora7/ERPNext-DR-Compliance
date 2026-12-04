@@ -53,6 +53,15 @@ La app complementa, no sustituye: usa los documentos de la suite (*Salary Slip*,
 - ***Cheque RD* y *Cheque Print Template*:** el de ERPNext acomoda campos sobre un cheque preimpreso; el nuestro es el cheque-voucher completo con talón. Se usa uno u otro según el banco.
 - ***Entidad Seguridad Social RD* y *Employee Health Insurance*:** la de Frappe HR es solo una lista de nombres; la nuestra cubre AFP y ARS con sus códigos de la TSS.
 
+## Convenciones del código (auditoría del 2026-12-04)
+
+- **Funciones comunes** en `erpnext_rd/utils.py`: `sin_tildes`, `es_si` (Sí/No de la DGCP), `fecha_dma` (dd-mm-aaaa), `archivo_subido` y `url_web`. No repetirlas en cada módulo.
+- **Archivos que manda el navegador:** un método que recibe un `file_url` usa `utils.archivo_subido` (del usuario de la sesión y sin adjuntar a otro documento). Así no lee archivos privados de otros documentos.
+- **URLs de APIs externas** (DGCP) pasan por `utils.url_web` antes de guardarse o mostrarse: solo http y https.
+- **Tareas programadas que recorren documentos** (e-CF, recepción, adjudicaciones): un punto de restauración por documento; si uno falla se deshace solo lo suyo, el error va al *Error Log* y los demás siguen (`emision._por_documento`). Un servicio caído no deja un comentario en cada corrida: el aviso queda una vez en el campo de mensajes.
+- **Índices** de las consultas de la app en `on_doctype_update` de cada DocType, con un patch para los sitios que ya existían (`patches/v0_7/indices.py`).
+- **Pruebas:** corren en sitios con datos reales. La configuración (Singles) se cambia con `tests.utils.config_temporal`, que la devuelve al terminar; las de licitaciones ignoran los perfiles y las ofertas reales (`solo_el_perfil_de_la_prueba`).
+
 ## Por módulo
 
 - La imagen copia `erpnext_rd` dentro; para desarrollar usar `deploy/compose.dev.yaml`, que monta el código del repo.
