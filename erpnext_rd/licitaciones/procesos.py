@@ -17,6 +17,7 @@ from frappe import _
 from frappe.utils import add_days, cint, convert_utc_to_system_timezone, get_datetime, now_datetime
 
 from erpnext_rd.licitaciones import api_dgcp, ofertas, proveedor
+from erpnext_rd.utils import es_si
 
 DOCTYPE = "Proceso Compra DGCP"
 CONFIGURACION = "Configuracion Licitaciones"
@@ -64,10 +65,6 @@ def fecha_local(valor: str | None) -> datetime | None:
 		base, fraccion = texto.split(".", 1)
 		texto = f"{base}.{fraccion[:6]}"
 	return convert_utc_to_system_timezone(datetime.fromisoformat(texto)).replace(tzinfo=None)
-
-
-def _si(valor) -> int:
-	return 1 if str(valor or "").strip().lower() in ("si", "sí") else 0
 
 
 def familias_por_empresa() -> dict[str, set[str]]:
@@ -130,8 +127,8 @@ def guardar(fila: dict, articulos: list[dict] | None, empresas: dict[str, set[st
 	doc.codigo_unidad_compra = cint(fila.get("codigo_unidad_compra"))
 	doc.divisa = fila.get("divisa") if frappe.db.exists("Currency", fila.get("divisa")) else None
 	doc.monto_estimado = fila.get("monto_estimado") or 0
-	doc.dirigido_mipymes = _si(fila.get("dirigido_mipymes"))
-	doc.dirigido_mipymes_mujeres = _si(fila.get("dirigido_mipymes_mujeres"))
+	doc.dirigido_mipymes = es_si(fila.get("dirigido_mipymes"))
+	doc.dirigido_mipymes_mujeres = es_si(fila.get("dirigido_mipymes_mujeres"))
 	doc.actualizado_dgcp = now_datetime()
 	if articulos is not None:
 		doc.set("articulos", [])

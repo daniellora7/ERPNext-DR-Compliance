@@ -19,7 +19,7 @@ from frappe import _
 from frappe.utils import cint, getdate, now_datetime, today
 
 from erpnext_rd.licitaciones import api_dgcp, procesos
-from erpnext_rd.licitaciones.alertas import sin_tildes
+from erpnext_rd.utils import es_si, sin_tildes
 
 DOCTYPE = procesos.DOCTYPE
 ROLES = ("Sales Manager", "Sales User", "System Manager")
@@ -50,13 +50,13 @@ CAMPOS = (
 )
 
 
-def _en_cache(clave: str, calcular):
-	"""Valor en Redis por 30 minutos, compartido por todos los usuarios del sitio."""
+def _en_cache(clave: str, calcular, segundos: int = CACHE_SEGUNDOS):
+	"""Valor en Redis (30 minutos por defecto), compartido por todos los usuarios del sitio."""
 	clave = "erpnext_rd:buscar_licitaciones:" + hashlib.sha1(clave.encode()).hexdigest()
 	valor = frappe.cache.get_value(clave)
 	if valor is None:
 		valor = calcular()
-		frappe.cache.set_value(clave, valor, expires_in_sec=CACHE_SEGUNDOS)
+		frappe.cache.set_value(clave, valor, expires_in_sec=segundos)
 	return valor
 
 
@@ -65,7 +65,7 @@ def _resumir(fila: dict) -> dict:
 	for campo in ("fecha_publicacion", "fecha_fin_recepcion_ofertas"):
 		fecha = procesos.fecha_local(fila.get(campo))
 		resumen[campo] = fecha.isoformat(sep=" ") if fecha else None
-	resumen["dirigido_mipymes"] = procesos._si(fila.get("dirigido_mipymes"))
+	resumen["dirigido_mipymes"] = es_si(fila.get("dirigido_mipymes"))
 	return resumen
 
 
@@ -169,15 +169,10 @@ def instituciones() -> list[dict]:
 			key=lambda f: sin_tildes(f["nombre"]),
 		)
 
-	clave = "erpnext_rd:buscar_licitaciones:instituciones"
-	valor = frappe.cache.get_value(clave)
-	if valor is None:
-		try:
-			valor = calcular()
-		except (api_dgcp.ErrorAPIDGCP, OSError, ValueError):
-			return []
-		frappe.cache.set_value(clave, valor, expires_in_sec=24 * 3600)
-	return valor
+	try:
+		return _en_cache("instituciones", calcular, segundos=24 * 3600)
+	except (api_dgcp.ErrorAPIDGCP, OSError, ValueError):
+		return []
 
 
 @frappe.whitelist()

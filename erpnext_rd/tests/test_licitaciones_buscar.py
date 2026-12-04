@@ -67,7 +67,7 @@ class TestBuscarLicitaciones(IntegrationTestCase):
 			patch.object(buscar, "today", return_value=str(AHORA.date())),
 			patch.object(buscar, "now_datetime", return_value=AHORA),
 			patch.object(procesos, "now_datetime", return_value=AHORA),
-			patch.object(buscar, "_en_cache", side_effect=lambda clave, calcular: calcular()),
+			patch.object(buscar, "_en_cache", side_effect=lambda clave, calcular, **_: calcular()),
 		]
 		for p in self.parches:
 			p.start()

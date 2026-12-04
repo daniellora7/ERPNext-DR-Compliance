@@ -5,7 +5,6 @@ los montos del perfil) y los procesos de sus rubros que dejan de recibir ofertas
 10.5, también sus ofertas en preparación que cierran pronto y las garantías que vencen.
 """
 
-import unicodedata
 from datetime import datetime
 
 import frappe
@@ -24,6 +23,7 @@ from frappe.utils import (
 )
 
 from erpnext_rd.licitaciones import ofertas, procesos, proveedor
+from erpnext_rd.utils import sin_tildes
 
 PUBLICADO = "Proceso publicado"
 # Procesos por tabla en el correo; el resto se ve en la lista
@@ -40,11 +40,6 @@ CAMPOS = (
 	"fecha_fin_recepcion_ofertas",
 	"creation",
 )
-
-
-def sin_tildes(texto: str | None) -> str:
-	normal = unicodedata.normalize("NFD", texto or "")
-	return "".join(c for c in normal if unicodedata.category(c) != "Mn").lower()
 
 
 def palabras(perfil) -> list[str]:
