@@ -18,6 +18,7 @@ Versiones con [versionado semántico](https://semver.org/lang/es/). La rama `ver
 - **Términos de República Dominicana** en ERPNext y Frappe HR (es-DO), en unos 280 textos: puesto (*Designation*), volante de pago (*Salary Slip*), ponche (*Employee Checkin*), recepción de mercancía, ajuste de inventario, conciliación, horas extras, cliente potencial, vendedor, inducción y vacante. En español general: sucursal (*Branch*), artículo (*Item*) y plazo de entrega (*Lead Time*).
 - Las *Secuencias NCF* están en la configuración de RD Compliance, junto a los tipos de comprobante.
 - Menú de RD Compliance sin opciones repetidas. «Captura de compras» pasa a *Configuración* como «Recepción de e-CF», y la configuración de licitaciones también va en *Configuración*. El escáner se abre con el botón «Escanear» de la lista de capturas, y los envíos e-CF desde el monitor. En *Declaraciones* van primero las mensuales y después las anuales.
+- Las secciones de los menús de RD Compliance y Nómina RD empiezan cerradas. El navegador recuerda las que cada usuario abre.
 
 ### Dependencias
 - Imagen Docker con Frappe v16.63.1, ERPNext v16.62.0 y Frappe HR v16.60.2 (antes v16.56.0, v16.54.0 y v16.53.2).

@@ -46,6 +46,17 @@ class TestSidebarRDCompliance(unittest.TestCase):
 		self.assertIn("Configuración de licitaciones", configuracion)
 		self.assertEqual(configuracion[-1], "Set de pruebas e-CF")
 
+	def test_secciones_cerradas_al_abrir(self):
+		"""Las secciones de los dos sidebars empiezan cerradas (keep_closed); Frappe recuerda en el
+		navegador las que el usuario abre."""
+		for modulo, carpeta in (("rd_compliance", "rd_compliance"), ("nomina_rd", "nomina_rd")):
+			ruta = frappe.get_app_path("erpnext_rd", modulo, "sidebar", carpeta, f"{carpeta}.json")
+			with open(ruta, encoding="utf-8") as f:
+				secciones = [i for i in json.load(f)["items"] if i["type"] == "Section Break"]
+			self.assertTrue(secciones, carpeta)
+			for seccion in secciones:
+				self.assertEqual((seccion["collapsible"], seccion["keep_closed"]), (1, 1), seccion["label"])
+
 	def test_nomina_abre_en_las_planillas(self):
 		"""La Nómina RD abre en las planillas de nómina, donde se corre cada quincena o mes."""
 		ruta = frappe.get_app_path("erpnext_rd", "nomina_rd", "sidebar", "nomina_rd", "nomina_rd.json")
