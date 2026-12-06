@@ -4,6 +4,10 @@ Versiones con [versionado semántico](https://semver.org/lang/es/). La rama `ver
 
 ## Sin publicar
 
+## v0.7.0 (2026-12-06)
+
+Términos de República Dominicana, e-CF de proveedores por correo y según los Estándares de comportamiento de la DGII, impuesto sobre los activos, anticipos de la Ley 30-26, IR-1, RZF-01, licitaciones sin perfil de proveedor, servidor de Flow y Frappe v16.63.
+
 ### Nuevo
 - **e-CF de proveedores por correo:** en *Configuración → Recepción de e-CF* se elige una cuenta de correo de Frappe (por ejemplo, `facturas@suempresa.com.do`). Los adjuntos `.xml` que llegan a ella se registran como e-CF recibidos, con las mismas revisiones de «Cargar XML», y pasan a factura de compra como los demás. El resultado de cada adjunto queda como comentario en el correo.
 - **Compras recibidas en el Panel de cumplimiento:** una tarjeta con los e-CF de proveedores que todavía no tienen factura de compra, las facturas en borrador creadas desde un e-CF, las aprobaciones comerciales pendientes, los errores al crear la factura y las capturas del celular sin factura. Si un e-CF no pudo pasar a factura, el Panel lo avisa.
