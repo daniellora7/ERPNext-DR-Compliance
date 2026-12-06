@@ -34,6 +34,7 @@ from erpnext_rd.ecf.emision import (
 	mensajes,
 	rnc_empresa,
 )
+from erpnext_rd.utils import archivo_subido, fecha_dma
 
 RECIBIDO = "ECF Recibido"
 CONFIG = "Configuracion DGII"
@@ -64,7 +65,7 @@ def certificado_aceptable(xml: bytes, fecha_firma: str | None = None) -> bool:
 			_("Los certificados de las entidades autorizadas (Configuracion DGII) no son PEM válidos")
 		)
 		return False
-	fecha = _fecha((fecha_firma or "")[:10])
+	fecha = fecha_dma((fecha_firma or "")[:10])
 	return firma.problema_certificado(firma.certificado_firmante(xml), autorizados, fecha) is None
 
 
@@ -86,14 +87,6 @@ def _emisor_para(rnc_comprador: str | None):
 	if not otros:
 		raise ErrorRecepcion(_("Ninguna empresa del sitio tiene certificado para responder"))
 	return None, frappe.get_doc(EMISOR, otros[0])
-
-
-def _fecha(texto: str | None):
-	try:
-		dia, mes, anio = (texto or "").split("-")
-		return getdate(f"{anio}-{mes}-{dia}")
-	except ValueError:
-		return None
 
 
 def _leer_ecf(xml: bytes):
@@ -166,7 +159,8 @@ def cargar_xml(file_url: str) -> str:
 	frappe.has_permission(RECIBIDO, "create", throw=True)
 	from erpnext_rd.ecf.emision import leer_xml
 
-	xml = leer_xml(file_url)
+	# Solo el archivo que el usuario acaba de subir: no se leen archivos privados de otros documentos
+	xml = leer_xml(archivo_subido(file_url).file_url)
 	empresa, raiz = validar_archivo(xml)
 	frappe.has_permission("Company", doc=empresa, throw=True)
 	return registrar_archivo(empresa, raiz, xml, "Carga manual").name
@@ -218,7 +212,7 @@ def _registrar(
 			"company": empresa,
 			"encf": encf,
 			"tipo_ecf": f"E{raiz.findtext('Encabezado/IdDoc/TipoeCF')}",
-			"fecha_emision": _fecha(raiz.findtext("Encabezado/Emisor/FechaEmision")),
+			"fecha_emision": fecha_dma(raiz.findtext("Encabezado/Emisor/FechaEmision")),
 			"monto_total": flt(raiz.findtext("Encabezado/Totales/MontoTotal")),
 			"total_itbis": flt(raiz.findtext("Encabezado/Totales/TotalITBIS")),
 			"rnc_emisor": rnc_emisor,
@@ -486,10 +480,13 @@ def verificar_recibidos():
 		limit=LOTE_VERIFICACION,
 	):
 		doc = frappe.get_doc(RECIBIDO, nombre)
+		# Si falla, se deshace solo lo de este e-CF y los demás siguen
+		frappe.db.savepoint("erpnext_rd_recibidos")
 		try:
 			verificar_en_dgii(doc)
 			doc.save(ignore_permissions=True)
 		except Exception:
+			frappe.db.rollback(save_point="erpnext_rd_recibidos")
 			doc.log_error(_("Verificación en la DGII del e-CF recibido"))
 
 

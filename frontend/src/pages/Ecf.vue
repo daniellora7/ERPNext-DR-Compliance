@@ -62,7 +62,7 @@
 				</div>
 			</section>
 
-			<Lista
+			<Seccion
 				v-if="r.contingencia.length"
 				:titulo="__('En contingencia')"
 				:descripcion="
@@ -71,10 +71,10 @@
 						[r.horas_contingencia],
 					)
 				"
-				:filas="r.contingencia"
+				:total="r.contingencia.length"
 			>
-				<template #fila="{ fila }">
-					<FilaEnvio :envio="fila">
+				<Lista :columnas="CON_ACCION">
+					<FilaEnvio v-for="fila in r.contingencia" :key="fila.name" :envio="fila">
 						<span class="text-sm" :class="fila.vencido ? 'text-ink-red-6' : 'text-ink-gray-5'">
 							{{ __("Intentos: {0}", [fila.intentos || 0]) }}
 							<template v-if="fila.proximo_intento">
@@ -98,10 +98,10 @@
 							/>
 						</template>
 					</FilaEnvio>
-				</template>
-			</Lista>
+				</Lista>
+			</Seccion>
 
-			<Lista
+			<Seccion
 				v-if="r.con_problemas.length"
 				:titulo="__('Rechazados, con error o aceptados con condiciones')"
 				:descripcion="
@@ -109,10 +109,10 @@
 						'Un e-CF rechazado no tiene validez fiscal: corrija la factura y emita un comprobante nuevo. Los aceptados con condiciones son válidos, pero revise el mensaje de la DGII.',
 					)
 				"
-				:filas="r.con_problemas"
+				:total="r.con_problemas.length"
 			>
-				<template #fila="{ fila }">
-					<FilaEnvio :envio="fila">
+				<Lista :columnas="CON_ACCION">
+					<FilaEnvio v-for="fila in r.con_problemas" :key="fila.name" :envio="fila">
 						<p v-if="fila.mensajes" class="line-clamp-2 text-p-sm text-ink-gray-6">{{ fila.mensajes }}</p>
 						<template v-if="r.puede_actuar && fila.estado === 'Error'" #accion>
 							<Button
@@ -123,10 +123,10 @@
 							/>
 						</template>
 					</FilaEnvio>
-				</template>
-			</Lista>
+				</Lista>
+			</Seccion>
 
-			<Lista
+			<Seccion
 				v-if="r.entregas.fallidas.length"
 				:titulo="__('Entregas al comprador fallidas')"
 				:descripcion="
@@ -135,10 +135,10 @@
 						[r.entregas.maximo_intentos],
 					)
 				"
-				:filas="r.entregas.fallidas"
+				:total="r.entregas.fallidas.length"
 			>
-				<template #fila="{ fila }">
-					<FilaEnvio :envio="fila">
+				<Lista :columnas="CON_ACCION">
+					<FilaEnvio v-for="fila in r.entregas.fallidas" :key="fila.name" :envio="fila">
 						<span class="text-sm text-ink-amber-8">
 							{{ __(fila.estado_comprador) }} · {{ __("Intentos: {0}", [fila.intentos_comprador || 0]) }}
 						</span>
@@ -151,10 +151,10 @@
 							/>
 						</template>
 					</FilaEnvio>
-				</template>
-			</Lista>
+				</Lista>
+			</Seccion>
 
-			<Lista
+			<Seccion
 				v-if="r.sin_emitir.length"
 				:titulo="__('Facturas sin e-CF')"
 				:descripcion="
@@ -162,24 +162,21 @@
 						'Facturas aprobadas con comprobante electrónico que aún no tienen e-CF. Emítalo desde la factura con «e-CF › Emitir».',
 					)
 				"
-				:filas="r.sin_emitir"
+				:total="r.sin_emitir.length"
 			>
-				<template #fila="{ fila }">
-					<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5">
-						<a
-							:href="rutaDocumento(fila.doctype, fila.name)"
-							class="text-base-medium text-ink-gray-8 hover:underline"
-						>
-							{{ fila.rd_ncf || fila.name }}
-						</a>
-						<Badge variant="outline" theme="gray" :label="fila.rd_tipo_comprobante" />
-						<span class="text-sm text-ink-gray-5">{{ formatoFecha(fila.posting_date) }}</span>
-						<span class="text-sm tabular-nums text-ink-gray-6">{{ formatoMoneda(fila.grand_total) }}</span>
-					</div>
-				</template>
-			</Lista>
+				<Lista>
+					<ListRow v-for="fila in r.sin_emitir" :key="fila.name" :href="rutaDocumento(fila.doctype, fila.name)" class="py-2.5">
+						<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+							<span class="text-base-medium text-ink-gray-8">{{ fila.rd_ncf || fila.name }}</span>
+							<Badge variant="outline" theme="gray" :label="fila.rd_tipo_comprobante" />
+							<span class="text-sm text-ink-gray-5">{{ formatoFecha(fila.posting_date) }}</span>
+							<span class="text-sm tabular-nums text-ink-gray-6">{{ formatoMoneda(fila.grand_total) }}</span>
+						</div>
+					</ListRow>
+				</Lista>
+			</Seccion>
 
-			<Lista
+			<Seccion
 				v-if="r.reemplazos.length"
 				:titulo="__('Comprobantes de contingencia sin e-CF de reemplazo')"
 				:descripcion="
@@ -187,27 +184,24 @@
 						'Facturas de la serie B emitidas en contingencia. Después de declarar la salida en la Oficina Virtual, envíe a la DGII el e-CF que reemplaza cada una desde la factura con «e-CF › Emitir e-CF de reemplazo».',
 					)
 				"
-				:filas="r.reemplazos"
+				:total="r.reemplazos.length"
 			>
-				<template #fila="{ fila }">
-					<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5">
-						<a
-							:href="rutaDocumento(fila.doctype, fila.name)"
-							class="text-base-medium text-ink-gray-8 hover:underline"
-						>
-							{{ fila.rd_ncf || fila.name }}
-						</a>
-						<Badge variant="outline" theme="gray" :label="fila.rd_tipo_comprobante" />
-						<span class="text-sm text-ink-gray-5">{{ formatoFecha(fila.posting_date) }}</span>
-						<span class="text-sm tabular-nums text-ink-gray-6">{{ formatoMoneda(fila.grand_total) }}</span>
-						<span v-if="fila.rd_plazo_reemplazo" class="text-sm" :class="vencida(fila.rd_plazo_reemplazo) ? 'text-ink-red-6' : 'text-ink-amber-8'">
-							{{ __("Plazo: {0}", [formatoFecha(fila.rd_plazo_reemplazo)]) }}
-						</span>
-					</div>
-				</template>
-			</Lista>
+				<Lista>
+					<ListRow v-for="fila in r.reemplazos" :key="fila.name" :href="rutaDocumento(fila.doctype, fila.name)" class="py-2.5">
+						<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+							<span class="text-base-medium text-ink-gray-8">{{ fila.rd_ncf || fila.name }}</span>
+							<Badge variant="outline" theme="gray" :label="fila.rd_tipo_comprobante" />
+							<span class="text-sm text-ink-gray-5">{{ formatoFecha(fila.posting_date) }}</span>
+							<span class="text-sm tabular-nums text-ink-gray-6">{{ formatoMoneda(fila.grand_total) }}</span>
+							<span v-if="fila.rd_plazo_reemplazo" class="text-sm" :class="vencida(fila.rd_plazo_reemplazo) ? 'text-ink-red-6' : 'text-ink-amber-8'">
+								{{ __("Plazo: {0}", [formatoFecha(fila.rd_plazo_reemplazo)]) }}
+							</span>
+						</div>
+					</ListRow>
+				</Lista>
+			</Seccion>
 
-			<Lista
+			<Seccion
 				v-if="recibidosPendientes.length"
 				:titulo="__('e-CF recibidos por aprobar')"
 				:descripcion="
@@ -215,34 +209,31 @@
 						'Comprobantes electrónicos de proveedores con la aprobación comercial pendiente o cuyo envío falló.',
 					)
 				"
-				:filas="recibidosPendientes"
+				:total="recibidosPendientes.length"
 			>
-				<template #fila="{ fila }">
-					<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5">
-						<a
-							:href="rutaDocumento('ECF Recibido', fila.name)"
-							class="text-base-medium text-ink-gray-8 hover:underline"
-						>
-							{{ fila.encf }}
-						</a>
-						<span class="text-sm text-ink-gray-6">{{ fila.razon_social_emisor }}</span>
-						<span class="text-sm tabular-nums text-ink-gray-6">{{ formatoMoneda(fila.monto_total) }}</span>
-						<span class="text-sm text-ink-gray-5">{{ formatoFecha(fila.fecha_emision) }}</span>
-						<Badge
-							v-if="fila.envio_aprobacion === 'Error'"
-							variant="subtle"
-							theme="red"
-							:label="__('Error al enviar la aprobación')"
-						/>
-						<Badge
-							v-if="['Rechazado', 'No encontrado'].includes(fila.estado_dgii)"
-							variant="subtle"
-							theme="red"
-							:label="__('DGII: {0}', [__(fila.estado_dgii)])"
-						/>
-					</div>
-				</template>
-			</Lista>
+				<Lista>
+					<ListRow v-for="fila in recibidosPendientes" :key="fila.name" :href="rutaDocumento('ECF Recibido', fila.name)" class="py-2.5">
+						<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+							<span class="text-base-medium text-ink-gray-8">{{ fila.encf }}</span>
+							<span class="text-sm text-ink-gray-6">{{ fila.razon_social_emisor }}</span>
+							<span class="text-sm tabular-nums text-ink-gray-6">{{ formatoMoneda(fila.monto_total) }}</span>
+							<span class="text-sm text-ink-gray-5">{{ formatoFecha(fila.fecha_emision) }}</span>
+							<Badge
+								v-if="fila.envio_aprobacion === 'Error'"
+								variant="subtle"
+								theme="red"
+								:label="__('Error al enviar la aprobación')"
+							/>
+							<Badge
+								v-if="['Rechazado', 'No encontrado'].includes(fila.estado_dgii)"
+								variant="subtle"
+								theme="red"
+								:label="__('DGII: {0}', [__(fila.estado_dgii)])"
+							/>
+						</div>
+					</ListRow>
+				</Lista>
+			</Seccion>
 
 			<section>
 				<div class="mb-3 flex items-center justify-between">
@@ -260,37 +251,33 @@
 				>
 					{{ __("Esta empresa aún no ha emitido e-CF.") }}
 				</div>
-				<div v-else class="divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2 bg-surface-base">
+				<Lista v-else>
 					<FilaEnvio v-for="e in r.ultimos" :key="e.name" :envio="e">
 						<span v-if="e.estado_comprador" class="text-sm text-ink-gray-5">
 							{{ __("Comprador: {0}", [__(e.estado_comprador)]) }}
 						</span>
 					</FilaEnvio>
-				</div>
+				</Lista>
 			</section>
 		</template>
 	</div>
 </template>
 
 <script setup>
-import { computed, defineComponent, h, ref, watch } from "vue"
+import { computed, ref, watch } from "vue"
 import { Alert, Badge, Button, PageHeader, PageHeaderTitle, Select, Skeleton, toast, useCall } from "frappe-ui"
+import { ListRow } from "frappe-ui/list"
+
+import FilaEnvio from "@/components/FilaEnvio.vue"
+import Lista from "@/components/Lista.vue"
+import Seccion from "@/components/Seccion.vue"
 
 import { __ } from "@/translation"
 import { formatoFecha, formatoFechaHora, formatoMoneda, formatoNumero, rutaDocumento } from "@/utils"
 
 const API = "/api/v2/method/erpnext_rd"
-
-// Tema del estado de un envío (los nombres son los del registro Envio ECF)
-const TEMA = {
-	Aceptado: "green",
-	"Aceptado condicional": "amber",
-	Rechazado: "red",
-	Error: "red",
-	Contingencia: "amber",
-	"En proceso": "blue",
-	Firmado: "gray",
-}
+// Filas con un botón de acción al final
+const CON_ACCION = ["minmax(0,1fr)", "auto"]
 
 const empresa = ref(null)
 const dias = ref(30)
@@ -439,54 +426,4 @@ async function accion(llamada, fila, mensaje) {
 
 const reenviar = (fila) => accion(llamadaReenviar, fila, (estado) => __("e-CF {0}: {1}", [fila.encf, estado]))
 const entregar = (fila) => accion(llamadaEntregar, fila, (estado) => __("Entrega de {0}: {1}", [fila.encf, estado]))
-
-// Sección con título, explicación y una fila por elemento
-const Lista = defineComponent({
-	props: { titulo: String, descripcion: String, filas: Array },
-	setup(props, { slots }) {
-		return () =>
-			h("section", [
-				h("h2", { class: "mb-1 text-lg-semibold text-ink-gray-8" }, `${props.titulo} · ${props.filas.length}`),
-				h("p", { class: "mb-3 text-p-sm text-ink-gray-5" }, props.descripcion),
-				h(
-					"div",
-					{ class: "divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2 bg-surface-base" },
-					props.filas.map((fila) => slots.fila({ fila })),
-				),
-			])
-	},
-})
-
-// Un envío: e-NCF, tipo, estado y documento, con detalle y acción opcionales
-const FilaEnvio = defineComponent({
-	props: { envio: Object },
-	setup(props, { slots }) {
-		return () => {
-			const e = props.envio
-			return h("div", { class: "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5" }, [
-				h("div", { class: "flex min-w-0 flex-1 flex-col gap-1" }, [
-					h("div", { class: "flex flex-wrap items-baseline gap-x-3 gap-y-1" }, [
-						h(
-							"a",
-							{ href: rutaDocumento("Envio ECF", e.name), class: "text-base-medium text-ink-gray-8 hover:underline" },
-							e.encf || e.name,
-						),
-						h(Badge, { variant: "subtle", theme: TEMA[e.estado] || "gray", label: __(e.estado) }),
-						e.es_rfce ? h(Badge, { variant: "outline", theme: "gray", label: "RFCE" }) : null,
-						e.documento
-							? h(
-									"a",
-									{ href: rutaDocumento(e.tipo_documento, e.documento), class: "text-sm text-ink-gray-5 hover:underline" },
-									e.documento,
-								)
-							: null,
-						h("span", { class: "text-sm text-ink-gray-5" }, formatoFechaHora(e.fecha_firma || e.creation)),
-					]),
-					slots.default?.(),
-				]),
-				slots.accion ? h("div", { class: "shrink-0" }, slots.accion()) : null,
-			])
-		}
-	},
-})
 </script>

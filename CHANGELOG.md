@@ -5,7 +5,7 @@ Versiones con [versionado semántico](https://semver.org/lang/es/). La rama `ver
 ## Sin publicar
 
 ### Nuevo
-- **e-CF de proveedores por correo:** en la *Configuración de captura de compras* se elige una cuenta de correo de Frappe (por ejemplo, `facturas@suempresa.com.do`). Los adjuntos `.xml` que llegan a ella se registran como e-CF recibidos, con las mismas revisiones de «Cargar XML», y pasan a factura de compra como los demás. El resultado de cada adjunto queda como comentario en el correo.
+- **e-CF de proveedores por correo:** en *Configuración → Recepción de e-CF* se elige una cuenta de correo de Frappe (por ejemplo, `facturas@suempresa.com.do`). Los adjuntos `.xml` que llegan a ella se registran como e-CF recibidos, con las mismas revisiones de «Cargar XML», y pasan a factura de compra como los demás. El resultado de cada adjunto queda como comentario en el correo.
 - **Compras recibidas en el Panel de cumplimiento:** una tarjeta con los e-CF de proveedores que todavía no tienen factura de compra, las facturas en borrador creadas desde un e-CF, las aprobaciones comerciales pendientes, los errores al crear la factura y las capturas del celular sin factura. Si un e-CF no pudo pasar a factura, el Panel lo avisa.
 - **Set de pruebas de aprobaciones comerciales** para la certificación e-CF (paso 3 del portal de la DGII). El *Set Pruebas ECF* tiene ahora el tipo *Aprobaciones comerciales*: lee el Excel o CSV de la DGII, firma una ACECF por fila, la valida con el XSD y la envía al servicio de aprobación comercial. Cada aprobación queda en la tabla del set con su XML y la respuesta.
 - **Impuesto sobre los activos** (Fase 8.5) en el cuadre del IR-2, con las casillas del formulario IR-2-c2 de la DGII. La base sale del anexo A-1: el total de activos menos los exentos (edificaciones agropecuarias, terrenos rurales, acciones e impuesto diferido o anticipado). La tasa (1%) está en *Configuración DGII*. El ISR liquidado se acredita y la diferencia se paga en dos cuotas. El perfil tributario indica el sector: general, agropecuario (exento según la Ley 30-26, art. 32) o financiero o eléctrico (sobre los activos fijos netos). Las empresas exentas del ISR por completo también quedan exentas. El formato impreso del cuadre trae la sección nueva.
@@ -14,17 +14,39 @@ Versiones con [versionado semántico](https://semver.org/lang/es/). La rama `ver
 - **RZF-01 de las zonas francas industriales**: reporte *Resumen RZF-01 DGII* con las ventas del mes a zonas francas y al mercado local, y el 3.5% de ISR (tasa en *Configuración DGII*), con su recordatorio del día 15.
 - **Cuadre fiscal IR-1** (Fase 8.8) para la persona física con negocio del régimen ordinario: casillas 1 a 17 del instructivo de la DGII, con los ingresos y el beneficio de la contabilidad, los topes de los gastos en educación, la escala de personas físicas del año, la base de anticipos en tres cuotas y el recordatorio del 31 de marzo.
 - Recordatorio semanal del **HID-01** (ISC de hidrocarburos), cada jueves, para las empresas que marcan combustibles en su perfil.
+- **Buscar licitaciones sin perfil de proveedor.** La pantalla *Buscar licitaciones* consulta la DGCP en el momento: los procesos que reciben ofertas, o todos los de los últimos días, con filtros de palabras, institución, modalidad y rubro. «Seguir» guarda el proceso para la empresa y lo mantiene en la sincronización aunque la empresa no tenga perfil de proveedor.
+- **Términos de República Dominicana** en ERPNext y Frappe HR (es-DO), en unos 280 textos: puesto (*Designation*), volante de pago (*Salary Slip*), ponche (*Employee Checkin*), recepción de mercancía, ajuste de inventario, conciliación, horas extras, cliente potencial, vendedor, inducción y vacante. En español general: sucursal (*Branch*), artículo (*Item*) y plazo de entrega (*Lead Time*).
+- Las *Secuencias NCF* están en la configuración de RD Compliance, junto a los tipos de comprobante.
+- Menú de RD Compliance sin opciones repetidas. «Captura de compras» pasa a *Configuración* como «Recepción de e-CF», y la configuración de licitaciones también va en *Configuración*. El escáner se abre con el botón azul «Escanear», junto a «Agregar» en la lista de capturas, y los envíos e-CF desde el monitor. En *Declaraciones* van primero las mensuales y después las anuales.
+- Las secciones de los menús de RD Compliance y Nómina RD empiezan cerradas. El navegador recuerda las que cada usuario abre.
+- *Declaraciones DGII* solo muestra las que presentan las empresas según su perfil tributario: ISC si vende bienes del selectivo, IR-2 y sus anexos para personas jurídicas, IR-1 para personas físicas, DIOR con partes relacionadas y RZF-01 en zona franca. La casilla *Mostrar todas las declaraciones en el menú* (Configuración DGII) las muestra todas.
+- Las listas del Panel, el Monitor de e-CF, Buscar licitaciones, Mi nómina y Mis capturas usan el componente `List` de frappe-ui 1.3. La fila entera abre el documento y se resalta al pasar el mouse, no solo el título.
+
+### Dependencias
+- Imagen Docker con Frappe v16.63.1, ERPNext v16.62.0 y Frappe HR v16.60.2 (antes v16.56.0, v16.54.0 y v16.53.2).
+- Panel RD Compliance con frappe-ui 1.3.0 (antes 1.0.2), y Vue, Vite y sus complementos en sus últimas versiones menores.
 
 ### Corregido
 - Los e-CF siguen los **Estándares de comportamiento esperado en la integración** de la DGII (noviembre de 2026). La consulta del resultado de un e-CF en proceso se espacia (de 15 minutos a 4 horas) y se detiene a las 15 consultas sin estado final; el envío queda para revisión con el botón «Consultar a la DGII». Antes de reenviar un e-CF en contingencia se pregunta a la DGII si ya lo recibió, para no enviarlo dos veces. La cola de la contingencia sale en lotes de 50 cada 15 minutos, en orden de firma. El directorio de receptores electrónicos se guarda en caché 24 horas.
+- *Mi nómina*: el diálogo «Solicitar permiso» salía sin título y sin el formulario (tipo, fechas y motivo) desde frappe-ui 1.x. Ahora usa la API actual del diálogo.
 - Las *POS Invoice* (modo POS Invoice del Perfil de POS) con comprobante electrónico no emitían su e-CF. Ahora lo emiten al aprobarse, como la factura, con el botón «e-CF › Emitir e-CF» y en el monitor de e-CF. La venta POS en contingencia también tiene su e-CF de reemplazo.
 - Pruebas de la representación impresa del comprobante B de contingencia: es la de un comprobante no electrónico (NCF B y su vencimiento, sin QR ni leyenda), como el modelo 4.2 de la DGII, también después del e-CF de reemplazo.
 - La *Anulacion ENCF* no revisaba las *POS Invoice*: se podía anular un e-NCF ya usado en una venta POS.
+- Un e-CF que falla en las tareas programadas (envío, consulta, recepción) ya no detiene los demás ni los deja a medias: cada documento se deshace solo si falla, y el error va al *Error Log*. Una consulta sin respuesta de la DGII avisa una sola vez.
+- Un proceso de compra que falla no detiene el seguimiento de las adjudicaciones de los demás. Los días en que la API de la DGCP falla se saltan y se avisan, y la sincronización sigue.
+
+### Seguridad
+- La carga manual de un e-CF recibido («Cargar XML») solo lee el archivo que el usuario acaba de subir. Antes podía leer un archivo privado de otro documento si se conocía su URL.
+- Los enlaces que llegan de la DGCP solo se guardan y se muestran si son http o https.
+- Receptor de e-CF: la semilla y la validación del certificado tienen, además del límite por IP, un tope total de 300 peticiones por minuto. Frappe toma la IP del encabezado `X-Forwarded-For`, que el cliente puede cambiar en cada petición.
 
 ### Rendimiento
 - El 606, el 607 y el 609 cargan los pagos de las facturas por lotes (Payment Ledger, entradas de pago, deducciones y referencias), en vez de cuatro consultas por factura. En el sitio local, con la caché caliente, el 606 es unas 2.8 veces más rápido y el 607 unas 1.5 veces. El 609 también carga las facturas por lotes.
 - El TXT del 606, el 607 y el 609 de un período con más de 2,000 facturas se genera en la cola `long`. Al terminar llega una notificación con el enlace, y el archivo queda en los adjuntos de la empresa. Con menos facturas se descarga como antes, sin abrir otra pestaña, y un error se muestra en el escritorio. La vista del reporte ya pasa sola a *prepared report* cuando tarda más de 15 segundos (lo hace Frappe).
 - La consulta de las compras de meses anteriores con retenciones pagadas en el período (606) usa `frappe.qb` en vez de SQL crudo.
+- El ISC lee las tasas una vez por factura, no una vez por línea.
+- Índices para las consultas frecuentes de las capturas de compras y de los procesos de la DGCP, con un patch para los sitios existentes.
+- El envío de e-CF carga el certificado del emisor una vez por tarea.
 
 ## v0.6.0 (2026-11-12)
 

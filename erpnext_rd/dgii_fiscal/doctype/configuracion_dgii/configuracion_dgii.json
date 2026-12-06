@@ -7,6 +7,7 @@
   "section_general",
   "serie_por_defecto",
   "ambiente_ecf",
+  "menu_todas_declaraciones",
   "section_ecf_contingencia",
   "horas_contingencia_ecf",
   "dias_contingencia_ncf",
@@ -83,6 +84,13 @@
    "fieldtype": "Select",
    "label": "Ambiente e-CF DGII",
    "options": "TesteCF\nCerteCF\neCF"
+  },
+  {
+   "default": "0",
+   "description": "Si no se marca, el menú de RD Compliance solo muestra las declaraciones que presentan las empresas según su perfil tributario (ISC, IR-1 o IR-2, DIOR, RZF-01). Los reportes siguen disponibles en la búsqueda.",
+   "fieldname": "menu_todas_declaraciones",
+   "fieldtype": "Check",
+   "label": "Mostrar todas las declaraciones en el menú"
   },
   {
    "fieldname": "section_ecf_contingencia",
@@ -427,7 +435,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-11-16 16:30:00.000000",
+ "modified": "2026-12-06 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DGII Fiscal",
  "name": "Configuracion DGII",

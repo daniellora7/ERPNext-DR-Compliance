@@ -17,6 +17,7 @@ from frappe import _
 from frappe.utils import add_days, cint, convert_utc_to_system_timezone, get_datetime, now_datetime
 
 from erpnext_rd.licitaciones import api_dgcp, ofertas, proveedor
+from erpnext_rd.utils import es_si, url_web
 
 DOCTYPE = "Proceso Compra DGCP"
 CONFIGURACION = "Configuracion Licitaciones"
@@ -66,13 +67,9 @@ def fecha_local(valor: str | None) -> datetime | None:
 	return convert_utc_to_system_timezone(datetime.fromisoformat(texto)).replace(tzinfo=None)
 
 
-def _si(valor) -> int:
-	return 1 if str(valor or "").strip().lower() in ("si", "sí") else 0
-
-
 def familias_por_empresa() -> dict[str, set[str]]:
 	"""{familia UNSPSC: {empresas}} de los perfiles de proveedor activos."""
-	activos = frappe.get_all(proveedor.DOCTYPE, filters={"habilitado": 1}, pluck="name")
+	activos = proveedor.activos()
 	familias = defaultdict(set)
 	for r in frappe.get_all(
 		"Rubro Proveedor Estado",
@@ -100,8 +97,21 @@ def codigos_por_familia(familia: str, corte: datetime) -> set[str]:
 
 
 def procesos_desde(corte: datetime) -> dict[str, dict]:
-	filas = api_dgcp.todas("procesos", startdate=corte.date().isoformat())
+	"""Detalle de los procesos publicados desde el corte. Los de los días que la API no entrega se piden
+	después uno a uno (`detalle_de`)."""
+	filas, _fallidos = api_dgcp.procesos_entre(corte.date(), now_datetime().date())
 	return {f["codigo_proceso"]: f for f in filas if f.get("codigo_proceso")}
+
+
+def detalle_de(codigo: str, detalle: dict[str, dict]) -> dict | None:
+	"""La fila del proceso: del detalle ya descargado o, si no está, consultada sola. None si la API no la
+	entrega (registro dañado en la DGCP): ese proceso se intenta otra vez en la próxima corrida."""
+	if codigo in detalle:
+		return detalle[codigo]
+	try:
+		return next(iter(api_dgcp.consultar("procesos", proceso=codigo)), None)
+	except api_dgcp.ErrorAPIDGCP:
+		return None
 
 
 def guardar(fila: dict, articulos: list[dict] | None, empresas: dict[str, set[str]]):
@@ -112,13 +122,14 @@ def guardar(fila: dict, articulos: list[dict] | None, empresas: dict[str, set[st
 	doc.codigo_proceso = codigo
 	for campo in CAMPOS_TEXTO:
 		doc.set(campo, (fila.get(campo) or "").strip() or None)
+	doc.url = url_web(doc.url)
 	for campo in CAMPOS_FECHA:
 		doc.set(campo, fecha_local(fila.get(campo)))
 	doc.codigo_unidad_compra = cint(fila.get("codigo_unidad_compra"))
 	doc.divisa = fila.get("divisa") if frappe.db.exists("Currency", fila.get("divisa")) else None
 	doc.monto_estimado = fila.get("monto_estimado") or 0
-	doc.dirigido_mipymes = _si(fila.get("dirigido_mipymes"))
-	doc.dirigido_mipymes_mujeres = _si(fila.get("dirigido_mipymes_mujeres"))
+	doc.dirigido_mipymes = es_si(fila.get("dirigido_mipymes"))
+	doc.dirigido_mipymes_mujeres = es_si(fila.get("dirigido_mipymes_mujeres"))
 	doc.actualizado_dgcp = now_datetime()
 	if articulos is not None:
 		doc.set("articulos", [])
@@ -148,6 +159,11 @@ def guardar(fila: dict, articulos: list[dict] | None, empresas: dict[str, set[st
 	return doc, not existe
 
 
+def hay_abiertos() -> bool:
+	"""Hay procesos guardados que todavía pueden cambiar (de los rubros o seguidos desde la búsqueda)."""
+	return bool(frappe.db.exists(DOCTYPE, {"estado_proceso": ("in", ESTADOS_ABIERTOS)}))
+
+
 def corte_de_sincronizacion(conf) -> datetime:
 	if conf.ultima_sincronizacion:
 		return get_datetime(conf.ultima_sincronizacion) - timedelta(days=MARGEN_DIAS)
@@ -157,11 +173,12 @@ def corte_de_sincronizacion(conf) -> datetime:
 
 
 def sincronizar() -> dict:
-	"""Descarga los procesos nuevos de los rubros de las empresas y actualiza los abiertos."""
+	"""Descarga los procesos nuevos de los rubros de las empresas y actualiza los abiertos (también los
+	que se siguen desde «Buscar licitaciones», aunque la empresa no tenga perfil)."""
 	conf = frappe.get_single(CONFIGURACION)
 	familias = familias_por_empresa()
 	resultado = {"nuevos": 0, "actualizados": 0}
-	if not familias:
+	if not familias and not hay_abiertos():
 		return resultado
 	inicio = now_datetime()
 	corte = corte_de_sincronizacion(conf)
@@ -176,7 +193,7 @@ def sincronizar() -> dict:
 	# 2. Detalle de esos procesos
 	detalle = procesos_desde(corte) if coincidencias else {}
 	for codigo, empresas in coincidencias.items():
-		fila = detalle.get(codigo) or next(iter(api_dgcp.consultar("procesos", proceso=codigo)), None)
+		fila = detalle_de(codigo, detalle)
 		if not fila:
 			continue
 		nuevo = not frappe.db.exists(DOCTYPE, codigo)
@@ -194,7 +211,7 @@ def sincronizar() -> dict:
 		pluck="name",
 	)
 	for codigo in abiertos:
-		fila = detalle.get(codigo) or next(iter(api_dgcp.consultar("procesos", proceso=codigo)), None)
+		fila = detalle_de(codigo, detalle)
 		if fila:
 			guardar(fila, None, {})
 			resultado["actualizados"] += 1
@@ -225,8 +242,9 @@ def tarea_sincronizar():
 
 
 def encolar():
-	"""Tarea programada: pasa a la cola long (una sola a la vez). Sin perfiles activos no hace nada."""
-	if not frappe.db.exists(proveedor.DOCTYPE, {"habilitado": 1}):
+	"""Tarea programada: pasa a la cola long (una sola a la vez). Sin perfiles activos ni procesos
+	abiertos guardados no hace nada."""
+	if not frappe.db.exists(proveedor.DOCTYPE, {"habilitado": 1}) and not hay_abiertos():
 		return
 	frappe.enqueue(
 		"erpnext_rd.licitaciones.procesos.tarea_sincronizar",
@@ -241,8 +259,8 @@ def encolar():
 @frappe.whitelist(methods=["POST"])
 def sincronizar_ahora() -> str:
 	frappe.only_for(("System Manager", "Sales Manager"))
-	if not frappe.db.exists(proveedor.DOCTYPE, {"habilitado": 1}):
-		frappe.throw(_("No hay perfiles de proveedor del Estado activos con rubros."))
+	if not frappe.db.exists(proveedor.DOCTYPE, {"habilitado": 1}) and not hay_abiertos():
+		frappe.throw(_("No hay perfiles de proveedor del Estado activos ni procesos seguidos."))
 	encolar()
 	return _("Descarga de procesos en cola. Puede tardar algunos minutos.")
 
@@ -261,7 +279,7 @@ def documentos(codigo_proceso: str) -> list[dict]:
 				"nombre": f.get("nombre_documento"),
 				"tipo": f.get("tipo_documento"),
 				"fecha": fecha_local(f.get("fecha_carga_archivo")),
-				"url": f.get("url_documento"),
+				"url": url_web(f.get("url_documento")),
 			}
 			for f in filas
 		),

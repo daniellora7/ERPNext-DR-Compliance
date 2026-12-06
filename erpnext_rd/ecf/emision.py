@@ -245,28 +245,40 @@ def _habilitado(company: str) -> bool:
 	return bool(frappe.db.get_value(EMISOR, company, "habilitado"))
 
 
+def _por_documento(doctype: str, nombres: list[str], titulo: str, accion):
+	"""Tareas programadas: `accion(doc, emisor)` por documento. Si una falla, se deshace solo lo de ese
+	documento (punto de restauración) y el error queda en el Error Log; los demás siguen."""
+	emisores = {}
+	for nombre in nombres:
+		doc = frappe.get_doc(doctype, nombre)
+		if doc.company not in emisores:
+			emisores[doc.company] = emisor_de(doc.company) if _habilitado(doc.company) else None
+		if not emisores[doc.company]:
+			continue
+		frappe.db.savepoint("erpnext_rd_ecf")
+		try:
+			accion(doc, emisores[doc.company])
+		except Exception:
+			frappe.db.rollback(save_point="erpnext_rd_ecf")
+			doc.log_error(titulo)
+
+
 def reintentar_contingencia():
 	"""Tarea programada: reenvía los e-CF en contingencia cuya hora de reintento llegó, en orden de firma
 	y como máximo `LOTE_CONTINGENCIA` por corrida (la cola se envía de forma sostenida)."""
-	for nombre in frappe.get_all(
+	nombres = frappe.get_all(
 		ENVIO,
 		filters={"estado": CONTINGENCIA, "proximo_intento": ("<=", now_datetime())},
 		order_by="fecha_firma asc, creation asc",
 		limit=LOTE_CONTINGENCIA,
 		pluck="name",
-	):
-		doc = frappe.get_doc(ENVIO, nombre)
-		if not _habilitado(doc.company):
-			continue
-		try:
-			enviar_a_dgii(doc)
-		except Exception:
-			doc.log_error(_("Reintento del e-CF en contingencia"))
+	)
+	_por_documento(ENVIO, nombres, _("Reintento del e-CF en contingencia"), enviar_a_dgii)
 
 
 def consultar_pendientes():
 	"""Tarea programada: actualiza con el resultado de la DGII los envíos «En proceso» cuya consulta toca."""
-	for envio in frappe.get_all(
+	nombres = frappe.get_all(
 		ENVIO,
 		filters={
 			"estado": "En proceso",
@@ -275,20 +287,22 @@ def consultar_pendientes():
 		},
 		order_by="proximo_intento",
 		pluck="name",
-	):
-		consultar_resultado(frappe.get_doc(ENVIO, envio))
+	)
+	_por_documento(ENVIO, nombres, _("Consulta del resultado del e-CF en la DGII"), consultar_resultado)
 
 
-def consultar_resultado(doc):
-	"""Pregunta a la DGII por el trackId. Sin estado final, la próxima consulta espera más; a las
-	`MAXIMO_CONSULTAS` se detiene y el envío queda para revisión manual."""
+def consultar_resultado(doc, emisor=None):
+	"""Pregunta a la DGII por el trackId. Sin estado final (o si la DGII no responde), la próxima consulta
+	espera más; a las `MAXIMO_CONSULTAS` se detiene y el envío queda para revisión manual. Otros errores
+	(certificado, datos) suben a `_por_documento`, que los deja en el Error Log."""
+	llave, certificado = (emisor or emisor_de(doc.company)).cargar()
 	try:
-		llave, certificado = emisor_de(doc.company).cargar()
-		cliente = ClienteDGII(rnc_empresa(doc.company), llave, certificado, doc.ambiente)
-		respuesta = cliente.consultar_resultado(doc.track_id)
-	except Exception as error:
+		respuesta = ClienteDGII(
+			rnc_empresa(doc.company), llave, certificado, doc.ambiente
+		).consultar_resultado(doc.track_id)
+	except (ErrorDGII, OSError) as error:
 		respuesta = None
-		doc.mensajes = _("No se pudo consultar la DGII: {0}").format(str(error))
+		doc.mensajes = _("No se pudo consultar la DGII; se vuelve a intentar solo. {0}").format(str(error))
 	if respuesta is not None:
 		doc.estado = estado(respuesta.get("estado"))
 		doc.update(
@@ -382,7 +396,7 @@ def entregar(envio: str) -> str:
 
 def entregar_a_compradores():
 	"""Tarea programada: entrega a sus compradores los e-CF aceptados que faltan (con reintentos)."""
-	for fila in frappe.get_all(
+	nombres = frappe.get_all(
 		ENVIO,
 		filters={
 			"estado": ("in", ACEPTADOS),
@@ -391,15 +405,9 @@ def entregar_a_compradores():
 			"es_reemplazo": 0,
 			"tipo_ecf": ("in", TIPOS_CON_COMPRADOR),
 			"intentos_comprador": ("<", INTENTOS_ENTREGA),
+			# Vacío, Pendiente o Error: los demás estados ya tienen respuesta del comprador
+			"estado_comprador": ("not in", ("Recibido", "No recibido", "No es receptor electrónico")),
 		},
-		fields=["name", "estado_comprador"],
-	):
-		if fila.estado_comprador not in (None, "", "Pendiente", "Error"):
-			continue
-		doc = frappe.get_doc(ENVIO, fila.name)
-		if not _habilitado(doc.company):
-			continue
-		try:
-			entregar_al_comprador(doc)
-		except Exception:
-			doc.log_error(_("Entrega del e-CF al comprador"))
+		pluck="name",
+	)
+	_por_documento(ENVIO, nombres, _("Entrega del e-CF al comprador"), entregar_al_comprador)

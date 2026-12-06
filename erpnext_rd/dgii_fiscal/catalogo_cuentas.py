@@ -187,10 +187,6 @@ def datos_dgii() -> dict[str, dict]:
 # ---------------------------------------------------------------------------
 
 
-def es_empresa_rd(company: str) -> bool:
-	return frappe.db.get_value("Company", company, "country") == PAIS
-
-
 def tiene_movimientos(company: str) -> bool:
 	return any(frappe.db.exists(dt, {"company": company}) for dt in DOCTYPES_MOVIMIENTOS)
 
@@ -205,7 +201,8 @@ def aplicar_catalogo_dgii(company: str) -> bool:
 
 	Solo actúa en empresas de República Dominicana sin movimientos. Devuelve True si lo aplicó.
 	"""
-	if not es_empresa_rd(company):
+	# Lee el país de la base y no de la caché (ncf.es_empresa_rd): se llama al crear o cambiar la empresa
+	if frappe.db.get_value("Company", company, "country") != PAIS:
 		return False
 	if tiene_movimientos(company):
 		frappe.log_error(
