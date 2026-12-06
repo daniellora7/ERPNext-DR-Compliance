@@ -20,6 +20,8 @@ Versiones con [versionado semántico](https://semver.org/lang/es/). La rama `ver
 - Menú de RD Compliance sin opciones repetidas. «Captura de compras» pasa a *Configuración* como «Recepción de e-CF», y la configuración de licitaciones también va en *Configuración*. El escáner se abre con el botón azul «Escanear», junto a «Agregar» en la lista de capturas, y los envíos e-CF desde el monitor. En *Declaraciones* van primero las mensuales y después las anuales.
 - Las secciones de los menús de RD Compliance y Nómina RD empiezan cerradas. El navegador recuerda las que cada usuario abre.
 - *Declaraciones DGII* solo muestra las que presentan las empresas según su perfil tributario: ISC si vende bienes del selectivo, IR-2 y sus anexos para personas jurídicas, IR-1 para personas físicas, DIOR con partes relacionadas y RZF-01 en zona franca. La casilla *Mostrar todas las declaraciones en el menú* (Configuración DGII) las muestra todas.
+- Tarjetas del Panel más simples: la cifra, el plazo y el enlace al reporte. Debajo solo aparece lo que pide atención (registros con observaciones, e-CF rechazados o en contingencia, compras por revisar, saldo a favor del IT-1). Los montos y los desgloses (ITBIS facturado y deducible, grupos del IR-17) están en cada reporte.
+- Capturas del README y del Marketplace actualizadas con el menú y las tarjetas nuevas.
 - Las listas del Panel, el Monitor de e-CF, Buscar licitaciones, Mi nómina y Mis capturas usan el componente `List` de frappe-ui 1.3. La fila entera abre el documento y se resalta al pasar el mouse, no solo el título.
 
 ### Dependencias
