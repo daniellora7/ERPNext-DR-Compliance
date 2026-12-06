@@ -49,6 +49,9 @@ Versiones con [versionado semántico](https://semver.org/lang/es/). La rama `ver
 - Índices para las consultas frecuentes de las capturas de compras y de los procesos de la DGCP, con un patch para los sitios existentes.
 - El envío de e-CF carga el certificado del emisor una vez por tarea.
 
+### Mantenimiento
+- Servicio `flow` en el compose: mantiene corriendo el servidor de Flow, el agente de IA de Frappe, con su socket en el volumen `flow-server` que comparten el backend y los workers. La imagen trae `procps`, que Frappe usa para reconocer ese proceso.
+
 ## v0.6.0 (2026-11-12)
 
 Monitor de e-CF, portal del empleado, licitaciones del Estado (ofertas y adjudicaciones), ISC, DIOR, zonas francas e incentivos en el IR-2.

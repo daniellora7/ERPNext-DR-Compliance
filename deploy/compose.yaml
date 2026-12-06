@@ -10,6 +10,7 @@ x-erpnext: &erpnext
   volumes:
     - sites:/home/frappe/frappe-bench/sites
     - logs:/home/frappe/frappe-bench/logs
+    - flow-server:/home/frappe/frappe-bench/flow-server
 
 x-redis-env: &redis-env
   FRAPPE_REDIS_CACHE: redis://redis-cache:6379
@@ -34,6 +35,8 @@ services:
         bench set-config -g redis_queue "redis://$$REDIS_QUEUE";
         bench set-config -g redis_socketio "redis://$$REDIS_QUEUE";
         bench set-config -gp socketio_port $$SOCKETIO_PORT;
+        bench set-config -g flow_server_manager supervisor;
+        bench set-config -g flow_server_url http://backend:8000;
     environment:
       DB_HOST: db
       DB_PORT: "3306"
@@ -109,6 +112,14 @@ services:
     <<: [*erpnext, *after-configurator]
     command: ["bench", "schedule"]
 
+  # Servidor de Flow (el agente de IA de Frappe). Escucha en el socket del volumen flow-server, que
+  # usan el backend y los workers, y devuelve los resultados de las herramientas a backend:8000.
+  flow:
+    <<: [*erpnext, *after-configurator]
+    command: ["bench", "flow-server", "serve"]
+    environment:
+      FLOW_SERVER_MANAGER: supervisor
+
   # Respaldo diario de la base y los archivos (bench backup --with-files) a la hora BACKUP_HORA
   # (UTC; 07:00 UTC = 3:00 a. m. en RD). Quedan en sites/<sitio>/private/backups y se borran los de
   # más de BACKUP_DIAS días. Copia fuera del servidor: S3 Backup Settings de Frappe (docs/RESPALDOS.md).
@@ -166,3 +177,4 @@ volumes:
   redis-queue-data:
   sites:
   logs:
+  flow-server:
