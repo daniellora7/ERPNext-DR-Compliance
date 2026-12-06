@@ -94,22 +94,18 @@
 				<p class="text-p-sm text-ink-gray-5">{{ __("Pruebe con menos palabras, otra institución o «Todas».") }}</p>
 			</div>
 
-			<div v-else class="divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2 bg-surface-base">
-				<div
+			<Lista v-else :columnas="['minmax(0,1fr)', 'auto']">
+				<FilaEnlace
 					v-for="p in r.procesos"
 					:key="p.codigo_proceso"
-					class="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3"
+					:href="p.url || undefined"
+					:etiqueta="p.titulo || p.codigo_proceso"
+					externo
+					class="!items-start"
 				>
-					<div class="flex min-w-0 flex-1 flex-col gap-1">
+					<div class="flex min-w-0 flex-col gap-1">
 						<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-							<a
-								:href="p.url || undefined"
-								target="_blank"
-								rel="noopener"
-								class="text-base-medium text-ink-gray-8 hover:underline"
-							>
-								{{ p.titulo || p.codigo_proceso }}
-							</a>
+							<span class="text-base-medium text-ink-gray-8">{{ p.titulo || p.codigo_proceso }}</span>
 							<Badge v-if="p.dirigido_mipymes" variant="subtle" theme="blue" :label="__('MIPYME')" />
 							<Badge
 								v-if="vista === 'todas'"
@@ -129,7 +125,7 @@
 							</template>
 						</p>
 					</div>
-					<div class="flex shrink-0 flex-col items-end gap-2">
+					<div class="relative flex shrink-0 flex-col items-end gap-2">
 						<span v-if="Number(p.monto_estimado)" class="text-base-medium tabular-nums text-ink-gray-8">
 							{{ formatoMonedaDe(p.monto_estimado, p.divisa) }}
 						</span>
@@ -148,8 +144,8 @@
 							@click="seguir(p)"
 						/>
 					</div>
-				</div>
-			</div>
+				</FilaEnlace>
+			</Lista>
 		</section>
 	</div>
 </template>
@@ -171,6 +167,8 @@ import {
 	useCall,
 } from "frappe-ui"
 
+import FilaEnlace from "@/components/FilaEnlace.vue"
+import Lista from "@/components/Lista.vue"
 import { __ } from "@/translation"
 import { diasHasta, embebido, formatoFecha, formatoFechaHora, formatoMonedaDe, formatoNumero, rutaDocumento } from "@/utils"
 
