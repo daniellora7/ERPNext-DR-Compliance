@@ -77,14 +77,11 @@
 						:vence="r.it1.vence"
 						:valor="formatoMoneda(r.it1.total_a_pagar)"
 						:etiqueta-valor="__('Total a pagar')"
-						:detalle="[
-							{ label: __('ITBIS facturado'), valor: formatoMoneda(r.it1.itbis_facturado) },
-							{ label: __('ITBIS deducible'), valor: formatoMoneda(r.it1.itbis_deducible) },
-							{ label: __('ITBIS retenido a terceros'), valor: formatoMoneda(r.it1.itbis_retenido_a_terceros) },
-							...(r.it1.nuevo_saldo_favor
+						:detalle="
+							r.it1.nuevo_saldo_favor
 								? [{ label: __('Saldo a favor'), valor: formatoMoneda(r.it1.nuevo_saldo_favor), clase: 'text-ink-green-6' }]
-								: []),
-						]"
+								: []
+						"
 						:enlace="rutaReporte('Resumen IT-1 DGII', filtros)"
 						:texto-enlace="__('Abrir resumen')"
 					/>
@@ -95,7 +92,6 @@
 						:vence="r.ir17.total_isr ? r.ir17.vence : null"
 						:valor="formatoMoneda(r.ir17.total_isr)"
 						:etiqueta-valor="r.ir17.total_isr ? __('ISR retenido') : __('Sin retenciones: no hay que presentarlo')"
-						:detalle="r.ir17.grupos.map((g) => ({ label: g.concepto, valor: formatoMoneda(g.isr) }))"
 						:enlace="rutaReporte('Resumen IR-17 DGII', filtros)"
 						:texto-enlace="__('Abrir resumen')"
 					/>
@@ -105,23 +101,13 @@
 						:subtitulo="__('Últimos 30 días')"
 						:valor="formatoNumero(r.ecf.aceptados)"
 						:etiqueta-valor="__('aceptados por la DGII')"
-						:detalle="[
-							{
-								label: __('Rechazados o con error'),
-								valor: formatoNumero(r.ecf.rechazados),
-								clase: r.ecf.rechazados ? 'text-ink-red-6' : 'text-ink-gray-8',
-							},
-							{
-								label: __('En contingencia'),
-								valor: formatoNumero(r.ecf.contingencia),
-								clase: r.ecf.contingencia ? 'text-ink-amber-8' : 'text-ink-gray-8',
-							},
-							{
-								label: __('Facturas sin e-CF'),
-								valor: formatoNumero(r.ecf.sin_emitir),
-								clase: r.ecf.sin_emitir ? 'text-ink-amber-8' : 'text-ink-gray-8',
-							},
-						]"
+						:detalle="
+							pendientes([
+								[__('Rechazados o con error'), r.ecf.rechazados, 'text-ink-red-6'],
+								[__('En contingencia'), r.ecf.contingencia],
+								[__('Facturas sin e-CF'), r.ecf.sin_emitir],
+							])
+						"
 						:enlace="RUTA_MONITOR"
 						:texto-enlace="__('Abrir monitor')"
 					/>
@@ -409,32 +395,21 @@ function rutaRecibidos(filtros) {
 const detalleCompras = computed(() => {
 	const c = r.value?.compras
 	if (!c) return []
-	const filas = [
-		{
-			label: __("Facturas en borrador por revisar"),
-			valor: formatoNumero(c.en_borrador),
-			clase: c.en_borrador ? "text-ink-amber-8" : "text-ink-gray-8",
-		},
-		{
-			label: __("Aprobaciones comerciales pendientes"),
-			valor: formatoNumero(c.por_aprobar),
-			clase: c.por_aprobar ? "text-ink-amber-8" : "text-ink-gray-8",
-		},
-		{
-			label: __("Errores al crear la factura"),
-			valor: formatoNumero(c.con_error),
-			clase: c.con_error ? "text-ink-red-6" : "text-ink-gray-8",
-		},
-	]
-	if (c.capturas !== null) {
-		filas.push({
-			label: __("Capturas del celular sin factura"),
-			valor: formatoNumero(c.capturas),
-			clase: c.capturas ? "text-ink-amber-8" : "text-ink-gray-8",
-		})
-	}
-	return filas
+	return pendientes([
+		[__("Facturas en borrador por revisar"), c.en_borrador],
+		[__("Aprobaciones comerciales pendientes"), c.por_aprobar],
+		[__("Errores al crear la factura"), c.con_error, "text-ink-red-6"],
+		[__("Capturas del celular sin factura"), c.capturas],
+	])
 })
+
+// La tarjeta es una vista rápida: solo muestra lo que pide acción (contadores mayores que cero).
+// Los montos y desgloses quedan en el reporte de cada tarjeta.
+function pendientes(filas) {
+	return filas
+		.filter(([, n]) => n > 0)
+		.map(([label, n, clase = "text-ink-amber-8"]) => ({ label, valor: formatoNumero(n), clase }))
+}
 
 const SUBTITULOS = {
 	606: __("Compras"),
@@ -504,14 +479,7 @@ const opcionesAnio = computed(() => {
 })
 
 function detalleFormato(f) {
-	const detalle = []
-	if (f.monto !== null) detalle.push({ label: __("Monto"), valor: formatoMoneda(f.monto) })
-	detalle.push({
-		label: __("Con observaciones"),
-		valor: formatoNumero(f.con_avisos),
-		clase: f.con_avisos ? "text-ink-amber-8" : "text-ink-gray-8",
-	})
-	return detalle
+	return pendientes([[__("Con observaciones"), f.con_avisos]])
 }
 
 // Avisos que requieren acción, de más a menos grave
