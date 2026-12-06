@@ -1999,3 +1999,43 @@ msgstr "{0} correcta"
 
 msgid "{0} was assigned {1}"
 msgstr "Se asignó {1} a {0}"
+
+# ---------------------------------------------------------------------------
+# ERPNext: nombres básicos mal traducidos en el catálogo oficial (Branch como «Especialidad»,
+# Item como «Elemento» o «Producto» según la pantalla, Lead Time como «iniciativa»).
+# ---------------------------------------------------------------------------
+msgid "Branch"
+msgstr "Sucursal"
+
+msgid "Branch Code"
+msgstr "Código de sucursal"
+
+msgid "Item"
+msgstr "Artículo"
+
+msgid "Items"
+msgstr "Artículos"
+
+msgid "Item Code"
+msgstr "Código del artículo"
+
+msgid "Item Name"
+msgstr "Nombre del artículo"
+
+msgid "Item Group"
+msgstr "Grupo de artículos"
+
+msgid "Item Price"
+msgstr "Precio del artículo"
+
+msgid "Depreciation"
+msgstr "Depreciación"
+
+msgid "Lead Time"
+msgstr "Plazo de entrega"
+
+msgid "Lead Time Date"
+msgstr "Fecha del plazo de entrega"
+
+msgid "Lead Time Days"
+msgstr "Días de plazo de entrega"

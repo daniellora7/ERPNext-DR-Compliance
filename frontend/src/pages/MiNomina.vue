@@ -58,40 +58,37 @@
 				>
 					{{ __("No tiene días de permiso asignados todavía. Las vacaciones se asignan al cumplir cada año de trabajo.") }}
 				</p>
-				<div v-else class="divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2 bg-surface-base">
-					<div
-						v-for="p in d.permisos"
-						:key="p.tipo"
-						class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2.5"
-					>
-						<span class="text-base-medium text-ink-gray-8">{{ p.etiqueta }}</span>
-						<span class="text-sm tabular-nums text-ink-gray-6">
-							{{ __("{0} disponibles de {1}", [formatoNumero(p.disponibles), formatoNumero(p.asignados)]) }}
-							<template v-if="p.pendientes_aprobar">
-								· <span class="text-ink-amber-8">{{ __("{0} por aprobar", [formatoNumero(p.pendientes_aprobar)]) }}</span>
-							</template>
-						</span>
-					</div>
-				</div>
+				<Lista v-else>
+					<ListRow v-for="p in d.permisos" :key="p.tipo" class="py-2.5">
+						<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+							<span class="text-base-medium text-ink-gray-8">{{ p.etiqueta }}</span>
+							<span class="text-sm tabular-nums text-ink-gray-6">
+								{{ __("{0} disponibles de {1}", [formatoNumero(p.disponibles), formatoNumero(p.asignados)]) }}
+								<template v-if="p.pendientes_aprobar">
+									· <span class="text-ink-amber-8">{{ __("{0} por aprobar", [formatoNumero(p.pendientes_aprobar)]) }}</span>
+								</template>
+							</span>
+						</div>
+					</ListRow>
+				</Lista>
 
-				<div
-					v-if="d.solicitudes.length"
-					class="mt-4 divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2 bg-surface-base"
-				>
-					<h3 class="px-4 py-2.5 text-base-medium text-ink-gray-8">{{ __("Mis solicitudes") }}</h3>
-					<div
-						v-for="s in d.solicitudes"
-						:key="s.name"
-						class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5"
-					>
-						<span class="text-base text-ink-gray-8">{{ __(s.leave_type) }}</span>
-						<span class="text-sm text-ink-gray-5">
-							{{ formatoFecha(s.from_date) }} – {{ formatoFecha(s.to_date) }} ·
-							{{ __("{0} días", [formatoNumero(s.total_leave_days)]) }}
-						</span>
-						<Badge variant="subtle" :theme="TEMA_SOLICITUD[s.status] || 'gray'" :label="__(s.status)" />
-					</div>
-				</div>
+				<Lista v-if="d.solicitudes.length" class="mt-4">
+					<template #encabezado>
+						<h3 class="border-b border-outline-gray-1 px-4 py-2.5 text-base-medium text-ink-gray-8">
+							{{ __("Mis solicitudes") }}
+						</h3>
+					</template>
+					<ListRow v-for="s in d.solicitudes" :key="s.name" class="py-2.5">
+						<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+							<span class="text-base text-ink-gray-8">{{ __(s.leave_type) }}</span>
+							<span class="text-sm text-ink-gray-5">
+								{{ formatoFecha(s.from_date) }} – {{ formatoFecha(s.to_date) }} ·
+								{{ __("{0} días", [formatoNumero(s.total_leave_days)]) }}
+							</span>
+							<Badge variant="subtle" :theme="TEMA_SOLICITUD[s.status] || 'gray'" :label="__(s.status)" />
+						</div>
+					</ListRow>
+				</Lista>
 			</section>
 
 			<section>
@@ -102,12 +99,8 @@
 				>
 					{{ __("Aún no tiene volantes de pago aprobados.") }}
 				</p>
-				<div v-else class="divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2 bg-surface-base">
-					<div
-						v-for="v in d.volantes"
-						:key="v.name"
-						class="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 sm:grid-cols-[1fr_8rem_8rem_auto]"
-					>
+				<Lista v-else :columnas="COLUMNAS_VOLANTE">
+					<ListRow v-for="v in d.volantes" :key="v.name" class="py-2.5">
 						<div>
 							<div class="text-base-medium text-ink-gray-8">
 								{{ formatoFecha(v.start_date) }} – {{ formatoFecha(v.end_date) }}
@@ -128,26 +121,24 @@
 							:label="__('PDF')"
 							:href="`${API}.volante?name=${encodeURIComponent(v.name)}`"
 						/>
-					</div>
-				</div>
+					</ListRow>
+				</Lista>
 			</section>
 		</template>
 	</div>
 
-	<Dialog v-model="solicitud.abierta" :options="{ title: __('Solicitar permiso') }">
-		<template #body-content>
-			<div class="space-y-3">
-				<FormControl v-model="solicitud.tipo" type="select" :label="__('Tipo')" :options="d?.tipos_permiso || []" />
-				<div class="grid grid-cols-2 gap-3">
-					<FormControl v-model="solicitud.desde" type="date" :label="__('Desde')" />
-					<FormControl v-model="solicitud.hasta" type="date" :label="__('Hasta')" />
-				</div>
-				<FormControl v-model="solicitud.motivo" type="textarea" :label="__('Motivo (opcional)')" />
-				<p class="text-p-sm text-ink-gray-5">
-					{{ __("La solicitud queda abierta hasta que su supervisor la apruebe.") }}
-				</p>
+	<Dialog v-model:open="solicitud.abierta" :title="__('Solicitar permiso')">
+		<div class="space-y-3">
+			<FormControl v-model="solicitud.tipo" type="select" :label="__('Tipo')" :options="d?.tipos_permiso || []" />
+			<div class="grid grid-cols-2 gap-3">
+				<FormControl v-model="solicitud.desde" type="date" :label="__('Desde')" />
+				<FormControl v-model="solicitud.hasta" type="date" :label="__('Hasta')" />
 			</div>
-		</template>
+			<FormControl v-model="solicitud.motivo" type="textarea" :label="__('Motivo (opcional)')" />
+			<p class="text-p-sm text-ink-gray-5">
+				{{ __("La solicitud queda abierta hasta que su supervisor la apruebe.") }}
+			</p>
+		</div>
 		<template #actions>
 			<Button
 				variant="solid"
@@ -164,11 +155,20 @@
 <script setup>
 import { computed, reactive } from "vue"
 import { Alert, Badge, Button, Dialog, FormControl, PageHeader, PageHeaderTitle, Skeleton, toast, useCall } from "frappe-ui"
+import { ListRow } from "frappe-ui/list"
+
+import Lista from "@/components/Lista.vue"
 
 import { __ } from "@/translation"
 import { formatoFecha, formatoMoneda, formatoMonedaDe, formatoNumero } from "@/utils"
 
 const API = "/api/method/erpnext_rd.nomina_rd.portal"
+
+// Volante: período y neto con el PDF en el celular; descuentos y neto en columnas desde sm
+const COLUMNAS_VOLANTE = {
+	base: ["minmax(0,1fr)", "auto"],
+	sm: ["minmax(0,1fr)", "8rem", "8rem", "auto"],
+}
 
 const TEMA_SOLICITUD = { Open: "blue", Approved: "green", Rejected: "red", Cancelled: "gray" }
 

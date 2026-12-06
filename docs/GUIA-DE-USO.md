@@ -16,7 +16,7 @@ La app solo actúa en las empresas con país **Dominican Republic**. Las empresa
 
 ## 2. Comprobantes fiscales (NCF)
 
-1. En *RD Compliance → Secuencias NCF*, registre cada rango que autorizó la DGII: empresa, tipo (B01, B02…, E31…), desde, hasta y vencimiento.
+1. En *RD Compliance → Configuración → Secuencias NCF*, registre cada rango que autorizó la DGII: empresa, tipo (B01, B02…, E31…), desde, hasta y vencimiento.
 2. En la factura de venta, elija el **tipo de comprobante**. Hay un tipo por defecto: el que tenga el cliente o, si no, crédito fiscal si tiene RNC o cédula válidos y consumo si no los tiene. El NCF se asigna al aprobar la factura, sin duplicados aunque se aprueben dos a la vez.
 3. En las compras, escriba el NCF del proveedor; la app revisa el formato y que no esté repetido. Los gastos menores (B13), las compras a informales (B11) y los pagos al exterior (B17) llevan NCF de la empresa.
    Al guardar la factura, la app consulta el NCF en la DGII y avisa si no corresponde al RNC del proveedor o si estaba vencido en la fecha del comprobante; el resultado queda en *NCF en la DGII*. También avisa si el proveedor aparece suspendido, dado de baja o en cese temporal en el padrón. Si la DGII no responde, la factura queda *Sin verificar* y se puede volver a consultar con *DGII → Verificar NCF en la DGII*. En *Configuración DGII* se puede impedir validar facturas con un NCF no válido.
@@ -105,7 +105,7 @@ En *RD Compliance → Monitor de e-CF*, por empresa y período:
 5. Al aprobar la factura de compra con ese e-NCF, el e-CF recibido se enlaza solo.
 6. **Proveedores que envían el XML por correo:**
    - En *Email Account* de Frappe, cree la cuenta de facturas (por ejemplo, `facturas@suempresa.com.do`) con la recepción de correos activada.
-   - En la *Configuración de captura de compras* de la empresa, elíjala en **Cuenta de correo de facturas**.
+   - En *RD Compliance → Configuración → Recepción de e-CF*, en la configuración de la empresa, elíjala en **Cuenta de correo de facturas**.
    - Cada adjunto `.xml` de un correo que llega a esa cuenta pasa por las mismas revisiones de **Cargar XML** y queda en *e-CF recibidos* con el origen *Correo electrónico*, sin acuse de recibo.
    - El resultado de cada adjunto, registrado o no y por qué, queda como comentario en el correo.
 7. Opcional: en *Configuracion DGII*, sección *e-CF: contingencia y receptor*, pegue los certificados raíz (PEM) de las entidades certificadoras autorizadas por el INDOTEL. Con ellos, la app solo acepta e-CF y aprobaciones firmados con certificados de esas entidades.
@@ -128,16 +128,16 @@ Los demás pasos del portal (simulación, representación impresa, pruebas de co
 
 1. Revise *Nómina RD → Configuración Nómina RD*: tasas y topes de la TSS, escalas del ISR por año, prestaciones, horas extras (recargos y jornada nocturna) y vacaciones. Todo es editable cuando cambie la ley.
 2. En cada empleado, complete los datos RD: cédula o NSS, AFP, ARS y tipo de ingreso TSS.
-3. Use una estructura salarial de Frappe HR. AFP, SFS, ISR y los aportes del empleador se calculan solos en cada recibo.
+3. Use una estructura salarial de Frappe HR. AFP, SFS, ISR y los aportes del empleador se calculan solos en cada volante de pago.
 4. Cada mes, desde *Nómina RD*:
    - Descargue la autodeterminación (AM) y las novedades (NV) de la TSS.
    - Revise el resumen del IR-3.
    - En diciembre, genere la regalía pascual. Al año, la bonificación y el IR-13.
 5. **Prestaciones al salir:** el *Gratuity* de Frappe HR usa las reglas "Preaviso RD", "Cesantía RD" y "Regalía RD". Las vacaciones pendientes se pagan con *Leave Encashment*.
 6. **Horas extras:** use el tipo "Horas extras RD" de Frappe HR. Los recargos de ley se aplican solos: 35 %, 100 % sobre 68 horas semanales y en feriados, y 15 % más en la parte nocturna.
-7. **Dependientes adicionales del SFS:** si el trabajador afilió a sus padres, suegros o hijos mayores de 21 años en la TSS, regístrelos en su ficha (*Dependientes adicionales del SFS*) con la fecha desde. Cada recibo descuenta el per cápita más el Fonamat de cada uno (RD$1,970.42 al mes desde octubre 2026; el monto se cambia en la configuración).
+7. **Dependientes adicionales del SFS:** si el trabajador afilió a sus padres, suegros o hijos mayores de 21 años en la TSS, regístrelos en su ficha (*Dependientes adicionales del SFS*) con la fecha desde. Cada volante de pago descuenta el per cápita más el Fonamat de cada uno (RD$1,970.42 al mes desde octubre 2026; el monto se cambia en la configuración).
 8. **Portal del empleado:** el empleado con usuario vinculado en su ficha (*Usuario*) entra a `/rd-compliance/mi-nomina`. Ahí ve y descarga sus volantes de pago, su acumulado del año (bruto, AFP, SFS, ISR y neto) y sus días de vacaciones y permisos, y solicita un permiso, que aprueba su supervisor en Frappe HR. Sin roles de contabilidad solo ve su portal.
-9. **Subsidios de la SISALRIL:** registre cada licencia médica, de maternidad o lactancia en *Nómina RD → Subsidios de la SISALRIL*. La app toma el salario de los recibos de nómina y estima el subsidio: enfermedad común desde el 4.º día (60 % ambulatoria, 40 % hospitalaria, hasta 182 días), maternidad (tres meses de salario cotizable) y lactancia (33 %, 12 % o 6 % del salario por doce meses, hasta tres salarios mínimos). El monto definitivo lo calcula la SISALRIL; anote el estado y lo que se reciba para controlar los reembolsos.
+9. **Subsidios de la SISALRIL:** registre cada licencia médica, de maternidad o lactancia en *Nómina RD → Subsidios de la SISALRIL*. La app toma el salario de los volantes de pago y estima el subsidio: enfermedad común desde el 4.º día (60 % ambulatoria, 40 % hospitalaria, hasta 182 días), maternidad (tres meses de salario cotizable) y lactancia (33 %, 12 % o 6 % del salario por doce meses, hasta tres salarios mínimos). El monto definitivo lo calcula la SISALRIL; anote el estado y lo que se reciba para controlar los reembolsos.
 
 ## 6. Licitaciones del Estado
 
@@ -147,7 +147,8 @@ Para las empresas que venden al Estado, en *RD Compliance → Licitaciones del E
 2. **Procesos de compra:** cuatro veces al día se descargan de los datos abiertos de la DGCP los procesos con artículos de sus rubros. Cada proceso tiene la institución, el monto, el cronograma, los artículos, los documentos y el enlace al Portal Transaccional, donde se presenta la oferta.
 3. **Alertas:** cada mañana llega un correo con los procesos nuevos de sus rubros y los que cierran pronto.
 4. **Ofertas:** desde el proceso, **Crear oferta** abre una oportunidad con la institución como cliente, los artículos, los documentos a presentar y las garantías calculadas. No se puede marcar como presentada con documentos pendientes. El reporte *Ofertas al Estado* las reúne.
-5. **Adjudicación:** al cerrar el proceso, la app sigue la adjudicación de la DGCP y marca la oferta como ganada, perdida o no presentada. La ganada pasa a pedido de venta con **Crear → Pedido de venta**. El botón **Precios de referencia** del proceso muestra lo que pagó el Estado por los mismos artículos.
+5. **Buscar licitaciones:** sin perfil de proveedor, *Buscar licitaciones* consulta la DGCP en el momento: los procesos que reciben ofertas o todos los de los últimos días, con palabras, institución, modalidad y rubro. **Seguir** guarda el proceso para la empresa; desde ahí se crea la oferta y se sigue su adjudicación.
+6. **Adjudicación:** al cerrar el proceso, la app sigue la adjudicación de la DGCP y marca la oferta como ganada, perdida o no presentada. La ganada pasa a pedido de venta con **Crear → Pedido de venta**. El botón **Precios de referencia** del proceso muestra lo que pagó el Estado por los mismos artículos.
 
 ## Soporte
 
