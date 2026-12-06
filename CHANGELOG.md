@@ -29,6 +29,7 @@ Versiones con [versionado semántico](https://semver.org/lang/es/). La rama `ver
 - Panel RD Compliance con frappe-ui 1.3.0 (antes 1.0.2), y Vue, Vite y sus complementos en sus últimas versiones menores.
 
 ### Corregido
+- Los e-CF siguen los **Estándares de comportamiento esperado en la integración** de la DGII (noviembre de 2026). La consulta del resultado de un e-CF en proceso se espacia (de 15 minutos a 4 horas) y se detiene a las 15 consultas sin estado final; el envío queda para revisión con el botón «Consultar a la DGII». Antes de reenviar un e-CF en contingencia se pregunta a la DGII si ya lo recibió, para no enviarlo dos veces. La cola de la contingencia sale en lotes de 50 cada 15 minutos, en orden de firma. El directorio de receptores electrónicos se guarda en caché 24 horas.
 - *Mi nómina*: el diálogo «Solicitar permiso» salía sin título y sin el formulario (tipo, fechas y motivo) desde frappe-ui 1.x. Ahora usa la API actual del diálogo.
 - Las *POS Invoice* (modo POS Invoice del Perfil de POS) con comprobante electrónico no emitían su e-CF. Ahora lo emiten al aprobarse, como la factura, con el botón «e-CF › Emitir e-CF» y en el monitor de e-CF. La venta POS en contingencia también tiene su e-CF de reemplazo.
 - Pruebas de la representación impresa del comprobante B de contingencia: es la de un comprobante no electrónico (NCF B y su vencimiento, sin QR ni leyenda), como el modelo 4.2 de la DGII, también después del e-CF de reemplazo.

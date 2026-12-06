@@ -26,15 +26,24 @@ RECEPTOR = "https://receptor.test"
 
 
 class SesionCompleta:
-	"""DGII y otro contribuyente simulados. `caida` hace que la DGII responda 503."""
+	"""DGII y otro contribuyente simulados. `caida` hace que la DGII responda 503; `trackids` es lo que
+	la DGII ya recibió del e-NCF y `resultado`, el estado que devuelve la consulta por trackId."""
 
 	caida: ClassVar[bool] = False
 	llamadas: ClassVar[list] = []
+	trackids: ClassVar[list] = []
+	resultado: ClassVar[str] = "Aceptado"
 
 	def get(self, url, **kw):
 		type(self).llamadas.append(("GET", url, kw))
 		if url.endswith("/semilla"):
 			return Respuesta(contenido=SEMILLA)
+		if "consultatrackids" in url:
+			if not type(self).trackids:
+				return Respuesta({"mensaje": "No encontrado"}, estado=404)
+			return Respuesta(type(self).trackids)
+		if "consultaresultado" in url:
+			return Respuesta({"trackId": "T-1", "codigo": 1, "estado": type(self).resultado, "mensajes": []})
 		if "consultadirectorio" in url:
 			return Respuesta(
 				[
@@ -138,7 +147,10 @@ class TestIntercambioECF(IntegrationTestCase):
 	def setUp(self):
 		SesionCompleta.caida = False
 		SesionCompleta.llamadas = []
+		SesionCompleta.trackids = []
+		SesionCompleta.resultado = "Aceptado"
 		frappe.cache.delete_value(f"erpnext_rd:ecf_token:TesteCF:{RNC_EMPRESA}")
+		frappe.cache.delete_keys("erpnext_rd:ecf_directorio:")
 
 	# ------------------------------------------------------------ anulación
 
@@ -271,6 +283,73 @@ class TestIntercambioECF(IntegrationTestCase):
 		with patch("erpnext_rd.ecf.cliente.requests.Session", Rechaza):
 			emision.enviar_a_dgii(envio)
 		self.assertEqual(frappe.db.get_value("Envio ECF", envio.name, "estado"), "Error")
+
+	def test_contingencia_no_reenvia_lo_que_la_dgii_ya_tiene(self):
+		envio = self._envio("E310000000053", estado="Contingencia")
+		envio.db_set("proximo_intento", add_to_date(now_datetime(), minutes=-1))
+		SesionCompleta.trackids = [
+			{"trackId": "T-9", "estado": "Aceptado", "fechaRecepcion": "2026-12-01T10:00:00"}
+		]
+		with dgii():
+			emision.reintentar_contingencia()
+		envio.reload()
+		self.assertEqual((envio.estado, envio.track_id, envio.intentos), ("Aceptado", "T-9", 0))
+		urls = [u for m, u, _k in SesionCompleta.llamadas if m == "POST"]
+		self.assertFalse([u for u in urls if "facturaselectronicas" in u])
+
+	def test_contingencia_en_lotes_y_en_orden_de_firma(self):
+		viejo = self._envio("E310000000054", estado="Contingencia")
+		nuevo = self._envio("E310000000055", estado="Contingencia")
+		viejo.db_set("fecha_firma", add_to_date(now_datetime(), hours=-2))
+		for envio in (viejo, nuevo):
+			envio.db_set("proximo_intento", add_to_date(now_datetime(), minutes=-1))
+		with dgii(), patch.object(emision, "LOTE_CONTINGENCIA", 1):
+			emision.reintentar_contingencia()
+		self.assertEqual(frappe.db.get_value("Envio ECF", viejo.name, "estado"), "En proceso")
+		self.assertEqual(frappe.db.get_value("Envio ECF", nuevo.name, "estado"), "Contingencia")
+
+	def test_consulta_progresiva_con_parada(self):
+		envio = self._envio("E310000000056", estado="En proceso")
+		envio.db_set({"track_id": "T-1", "proximo_intento": add_to_date(now_datetime(), minutes=-1)})
+		SesionCompleta.resultado = "En proceso"
+		with dgii():
+			emision.consultar_pendientes()
+		envio.reload()
+		self.assertEqual(envio.intentos, 1)
+		self.assertGreater(envio.proximo_intento, add_to_date(now_datetime(), minutes=14))
+
+		# Todavía no toca: no se consulta
+		SesionCompleta.llamadas = []
+		with dgii():
+			emision.consultar_pendientes()
+		self.assertFalse([u for _m, u, _k in SesionCompleta.llamadas if "consultaresultado" in u])
+
+		# La última consulta permitida sin estado final detiene la tarea
+		envio.db_set(
+			{
+				"intentos": emision.MAXIMO_CONSULTAS - 1,
+				"proximo_intento": add_to_date(now_datetime(), minutes=-1),
+			}
+		)
+		with dgii():
+			emision.consultar_pendientes()
+		envio.reload()
+		self.assertEqual((envio.estado, envio.proximo_intento), ("En proceso", None))
+		self.assertIn("Consultar a la DGII", envio.mensajes)
+
+		# El botón vuelve a preguntar
+		SesionCompleta.resultado = "Aceptado"
+		with dgii():
+			self.assertEqual(emision.consultar(envio.name), "Aceptado")
+		envio.reload()
+		self.assertEqual((envio.intentos, envio.proximo_intento), (0, None))
+
+	def test_directorio_en_cache(self):
+		with dgii():
+			for encf in ("E310000000057", "E310000000058"):
+				emision.entregar_al_comprador(self._envio(encf, estado="Aceptado"))
+		consultas = [u for _m, u, _k in SesionCompleta.llamadas if "consultadirectorio" in u]
+		self.assertEqual(len(consultas), 1)
 
 	def test_entrega_al_comprador(self):
 		envio = self._envio("E310000000052", estado="Aceptado")

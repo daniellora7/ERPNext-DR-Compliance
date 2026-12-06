@@ -196,6 +196,8 @@ class SesionDGII:
 		self.llamadas.append(("GET", url, kw))
 		if url.endswith("/semilla"):
 			return Respuesta(contenido=SEMILLA)
+		if "consultatrackids" in url:
+			return Respuesta({"mensaje": "No encontrado"}, estado=404)
 		return Respuesta({"trackId": "T-1", "codigo": 1, "estado": "Aceptado", "mensajes": []})
 
 	def post(self, url, **kw):
