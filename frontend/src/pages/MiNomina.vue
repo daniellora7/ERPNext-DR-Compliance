@@ -134,20 +134,18 @@
 		</template>
 	</div>
 
-	<Dialog v-model="solicitud.abierta" :options="{ title: __('Solicitar permiso') }">
-		<template #body-content>
-			<div class="space-y-3">
-				<FormControl v-model="solicitud.tipo" type="select" :label="__('Tipo')" :options="d?.tipos_permiso || []" />
-				<div class="grid grid-cols-2 gap-3">
-					<FormControl v-model="solicitud.desde" type="date" :label="__('Desde')" />
-					<FormControl v-model="solicitud.hasta" type="date" :label="__('Hasta')" />
-				</div>
-				<FormControl v-model="solicitud.motivo" type="textarea" :label="__('Motivo (opcional)')" />
-				<p class="text-p-sm text-ink-gray-5">
-					{{ __("La solicitud queda abierta hasta que su supervisor la apruebe.") }}
-				</p>
+	<Dialog v-model:open="solicitud.abierta" :title="__('Solicitar permiso')">
+		<div class="space-y-3">
+			<FormControl v-model="solicitud.tipo" type="select" :label="__('Tipo')" :options="d?.tipos_permiso || []" />
+			<div class="grid grid-cols-2 gap-3">
+				<FormControl v-model="solicitud.desde" type="date" :label="__('Desde')" />
+				<FormControl v-model="solicitud.hasta" type="date" :label="__('Hasta')" />
 			</div>
-		</template>
+			<FormControl v-model="solicitud.motivo" type="textarea" :label="__('Motivo (opcional)')" />
+			<p class="text-p-sm text-ink-gray-5">
+				{{ __("La solicitud queda abierta hasta que su supervisor la apruebe.") }}
+			</p>
+		</div>
 		<template #actions>
 			<Button
 				variant="solid"
