@@ -3,7 +3,13 @@
      controles van después con la clase `relative`, que los pone encima (ver «Clickable rows with buttons»
      en la documentación de List de frappe-ui). -->
 <template>
-	<ListRow class="py-2.5" :class="href && 'active:bg-surface-gray-2 sm:rounded-[10px] sm:hover:bg-surface-gray-1'">
+	<!-- data-interactive: el CSS de List oculta los divisores de la fila con el mouse encima solo en las
+	     filas interactivas, y esta es estática para poder llevar botones -->
+	<ListRow
+		class="py-2.5"
+		:class="href && 'active:bg-surface-gray-2 sm:rounded-[10px] sm:hover:bg-surface-gray-1'"
+		:data-interactive="href ? '' : undefined"
+	>
 		<a
 			v-if="href"
 			:href="href"
