@@ -66,7 +66,6 @@
 						:subtitulo="SUBTITULOS[f.formato]"
 						:vence="f.vence"
 						:valor="formatoNumero(f.registros)"
-						:etiqueta-valor="f.registros === 1 ? __('registro en el TXT') : __('registros en el TXT')"
 						:detalle="detalleFormato(f)"
 						:enlace="rutaReporte(f.reporte, filtros)"
 					/>
