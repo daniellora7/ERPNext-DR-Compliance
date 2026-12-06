@@ -16,6 +16,9 @@ from erpnext_rd.ecf.emision import rnc_empresa
 CERRADOS = ("Factura creada", "Duplicada", "Descartada")
 
 
+DOCTYPE = "Captura Compra"
+
+
 class CapturaCompra(Document):
 	def validate(self):
 		if self.url_timbre and (self.is_new() or self.has_value_changed("url_timbre")):
@@ -116,3 +119,8 @@ class CapturaCompra(Document):
 			self.estado = "Lista" if self.fuente_montos else "Pendiente"
 			if self.avisos and not self.ecf_recibido:
 				self.avisos = None
+
+
+def on_doctype_update():
+	"""Índices de las consultas de la app (en los sitios existentes los crea el patch v0_7.indices)."""
+	frappe.db.add_index(DOCTYPE, ["company", "estado"])

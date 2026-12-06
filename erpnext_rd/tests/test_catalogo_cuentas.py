@@ -6,6 +6,7 @@ from frappe.tests import IntegrationTestCase
 from erpnext_rd.dgii_fiscal import catalogo_cuentas as cc
 from erpnext_rd.dgii_fiscal import catalogos as cat
 from erpnext_rd.nomina_rd import hrms_instalado
+from erpnext_rd.tests.utils import config_temporal
 
 
 class TestEstructuraCatalogo(IntegrationTestCase):
@@ -63,7 +64,7 @@ class TestEstructuraCatalogo(IntegrationTestCase):
 
 class TestAplicarCatalogo(IntegrationTestCase):
 	def setUp(self):
-		frappe.db.set_single_value("Configuracion DGII", "aplicar_catalogo_cuentas", 1)
+		config_temporal(self, "Configuracion DGII", "aplicar_catalogo_cuentas", 1)
 
 	def _empresa(self, nombre, abbr, pais, moneda):
 		if frappe.db.exists("Company", nombre):
@@ -154,7 +155,7 @@ class TestAplicarCatalogo(IntegrationTestCase):
 			self.assertFalse(cc.aplicar_catalogo_dgii(empresa.name))
 
 	def test_respeta_configuracion_desactivada(self):
-		frappe.db.set_single_value("Configuracion DGII", "aplicar_catalogo_cuentas", 0)
+		config_temporal(self, "Configuracion DGII", "aplicar_catalogo_cuentas", 0)
 		empresa = self._empresa("_Test Catalogo RD Manual", "TCRM", "Dominican Republic", "DOP")
 		empresa.reload()
 		self.assertFalse(empresa.rd_catalogo_dgii)

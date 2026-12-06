@@ -15,7 +15,9 @@ from frappe.utils import add_to_date, now_datetime
 from lxml import etree
 
 from erpnext_rd.ecf import certificacion, emision, esquemas, firma, recepcion
+from erpnext_rd.ecf.cliente import ErrorDGII
 from erpnext_rd.tests.test_ecf import SEMILLA, Respuesta, certificado_de_prueba, datos_e31
+from erpnext_rd.tests.utils import config_temporal
 
 EMPRESA = "_Test ECF RD"
 RNC_EMPRESA = "130000001"
@@ -131,7 +133,7 @@ class TestIntercambioECF(IntegrationTestCase):
 		).insert()
 		# Certificado del proveedor (otro contribuyente)
 		cls.llave_proveedor, cls.cert_proveedor = firma.cargar_certificado(certificado_de_prueba(), "prueba")
-		frappe.db.set_single_value("Configuracion DGII", "ambiente_ecf", "TesteCF")
+		config_temporal(cls, "Configuracion DGII", "ambiente_ecf", "TesteCF")
 
 	def setUp(self):
 		SesionCompleta.caida = False
@@ -215,6 +217,47 @@ class TestIntercambioECF(IntegrationTestCase):
 			emision.reintentar_contingencia()
 		envio.reload()
 		self.assertEqual((envio.estado, envio.track_id), ("En proceso", "T-1"))
+
+	def test_consulta_sin_respuesta_avisa_una_vez(self):
+		"""Si la DGII no responde, el envío sigue «En proceso» con un solo aviso y sin comentarios."""
+		envio = self._envio("E310000000061", estado="En proceso")
+		envio.db_set("track_id", "T-9")
+		with (
+			dgii(),
+			patch.object(
+				emision.ClienteDGII,
+				"consultar_resultado",
+				side_effect=ErrorDGII("Servicio no disponible", 503),
+			),
+		):
+			emision.consultar_pendientes()
+			emision.consultar_pendientes()
+		envio.reload()
+		self.assertEqual(envio.estado, "En proceso")
+		self.assertIn("se vuelve a intentar", envio.mensajes)
+		self.assertFalse(
+			frappe.get_all("Comment", filters={"reference_name": envio.name, "comment_type": "Comment"})
+		)
+
+	def test_un_error_no_detiene_los_demas_ni_deja_cambios(self):
+		primero = self._envio("E310000000062", estado="Contingencia")
+		segundo = self._envio("E310000000063", estado="Contingencia")
+		for envio in (primero, segundo):
+			envio.db_set("proximo_intento", add_to_date(now_datetime(), minutes=-1))
+		original = emision.enviar_a_dgii
+
+		def falla_el_primero(envio, emisor=None):
+			if envio.name == primero.name:
+				envio.db_set("mensajes", "a medias")
+				raise RuntimeError("falla inesperada")
+			return original(envio, emisor)
+
+		with dgii(), patch.object(emision, "enviar_a_dgii", side_effect=falla_el_primero):
+			emision.reintentar_contingencia()
+		self.assertEqual(frappe.db.get_value("Envio ECF", primero.name, "estado"), "Contingencia")
+		self.assertNotEqual(frappe.db.get_value("Envio ECF", primero.name, "mensajes"), "a medias")
+		self.assertEqual(frappe.db.get_value("Envio ECF", segundo.name, "estado"), "En proceso")
+		self.assertTrue(frappe.db.exists("Error Log", {"reference_name": primero.name}))
 
 	def test_error_de_la_solicitud_no_es_contingencia(self):
 		envio = self._envio("E310000000051")
@@ -371,19 +414,17 @@ class TestIntercambioECF(IntegrationTestCase):
 		from erpnext_rd.tests.test_ecf import autoridad_de_prueba
 
 		ca = autoridad_de_prueba()
-		frappe.db.set_single_value(
+		config_temporal(
+			self,
 			"Configuracion DGII",
 			"certificados_autorizados_ecf",
 			ca[1].public_bytes(serialization.Encoding.PEM).decode(),
 		)
-		try:
-			autofirmado = ecf_del_proveedor(self.llave_proveedor, self.cert_proveedor, "E310000000082")
-			self.assertEqual(acuse(recepcion.recibir_ecf(autofirmado)), ("1", "2"))
-			llave, cert = firma.cargar_certificado(certificado_de_prueba(emisor=ca), "prueba")
-			emitido = ecf_del_proveedor(llave, cert, "E310000000083")
-			self.assertEqual(acuse(recepcion.recibir_ecf(emitido)), ("0", None))
-		finally:
-			frappe.db.set_single_value("Configuracion DGII", "certificados_autorizados_ecf", None)
+		autofirmado = ecf_del_proveedor(self.llave_proveedor, self.cert_proveedor, "E310000000082")
+		self.assertEqual(acuse(recepcion.recibir_ecf(autofirmado)), ("1", "2"))
+		llave, cert = firma.cargar_certificado(certificado_de_prueba(emisor=ca), "prueba")
+		emitido = ecf_del_proveedor(llave, cert, "E310000000083")
+		self.assertEqual(acuse(recepcion.recibir_ecf(emitido)), ("0", None))
 
 	# ------------------------------------------------------- set de pruebas
 

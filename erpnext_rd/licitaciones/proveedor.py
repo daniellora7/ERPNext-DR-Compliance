@@ -11,6 +11,7 @@ from frappe import _
 from frappe.utils import getdate, now_datetime, today
 
 from erpnext_rd.licitaciones import api_dgcp
+from erpnext_rd.utils import es_si
 
 DOCTYPE = "Perfil Proveedor Estado"
 ACTIVO = "Activo"
@@ -32,10 +33,6 @@ def _fecha(valor: str | None):
 	return getdate(valor[:10]) if valor else None
 
 
-def _si(valor) -> int:
-	return 1 if str(valor or "").strip().lower() in ("si", "sí") else 0
-
-
 def datos_rpe(fila: dict) -> dict:
 	"""Campos del perfil a partir de una fila de /proveedores."""
 	return {
@@ -44,9 +41,9 @@ def datos_rpe(fila: dict) -> dict:
 		"estado_rpe": fila.get("estado"),
 		"fecha_registro_rpe": _fecha(fila.get("fecha_registro_rpe")),
 		"provee": (fila.get("provee") or "").replace(",", ", "),
-		"es_mipyme": _si(fila.get("es_mipyme")),
+		"es_mipyme": es_si(fila.get("es_mipyme")),
 		"clasificacion_mipyme": fila.get("clasificacion_empresarial") or fila.get("clasificacion"),
-		"certificacion_micm": _si(fila.get("certificacion_micm")),
+		"certificacion_micm": es_si(fila.get("certificacion_micm")),
 		"vencimiento_micm": _fecha(fila.get("fecha_vencimiento_certificacion_micm")),
 		"constancia_rpe": fila.get("url_certificacion"),
 	}
@@ -102,9 +99,14 @@ def consultar_rpe(company: str) -> dict:
 	return {"rpe": doc.rpe, "estado": doc.estado_rpe, "rubros": len(doc.rubros)}
 
 
+def activos(**filtros) -> list[str]:
+	"""Perfiles habilitados (el nombre es la empresa)."""
+	return frappe.get_all(DOCTYPE, filters={"habilitado": 1, **filtros}, pluck="name")
+
+
 def actualizar_perfiles():
 	"""Tarea semanal: actualiza el RPE de los perfiles activos. Un error no detiene a los demás."""
-	for company in frappe.get_all(DOCTYPE, filters={"habilitado": 1}, pluck="company"):
+	for company in activos():
 		try:
 			actualizar_rpe(company)
 			frappe.db.commit()  # nosemgrep: frappe-manual-commit

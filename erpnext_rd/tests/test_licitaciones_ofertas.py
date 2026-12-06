@@ -12,7 +12,7 @@ from frappe.utils import add_days, getdate, now_datetime, today
 
 from erpnext_rd.licitaciones import alertas, ofertas, panel, procesos, proveedor
 from erpnext_rd.licitaciones.report.ofertas_estado import ofertas_estado
-from erpnext_rd.tests.test_licitaciones import EMPRESA, crear_empresa
+from erpnext_rd.tests.test_licitaciones import EMPRESA, crear_empresa, solo_el_perfil_de_la_prueba
 
 PROCESO, OBRA = "_T-OFE-CP-2026-0001", "_T-OFE-SO-2026-0002"
 UNIDAD = 99171
@@ -66,6 +66,9 @@ class TestOfertasEstado(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.db.savepoint("ofertas_estado")
+		# Solo el perfil de la prueba, no los del sitio (sin tocarlos)
+		self.solo_la_prueba = solo_el_perfil_de_la_prueba()
+		self.solo_la_prueba.start()
 		self.perfil = frappe.get_doc(
 			{
 				"doctype": proveedor.DOCTYPE,
@@ -99,6 +102,7 @@ class TestOfertasEstado(IntegrationTestCase):
 
 	def tearDown(self):
 		self.tasa.stop()
+		self.solo_la_prueba.stop()
 		frappe.db.rollback(save_point="ofertas_estado")
 		frappe.clear_document_cache(proveedor.DOCTYPE, EMPRESA)
 

@@ -6,7 +6,7 @@ ARG FRAPPE_IMAGE_TAG=version-16
 
 FROM frappe/build:${FRAPPE_IMAGE_TAG} AS builder
 
-ARG FRAPPE_BRANCH=v16.61.0
+ARG FRAPPE_BRANCH=v16.63.1
 ARG FRAPPE_PATH=https://github.com/frappe/frappe
 
 COPY --chown=frappe:frappe deploy/apps.json /opt/frappe/apps.json
@@ -65,9 +65,6 @@ RUN bench setup-chrome
 # Assets en la capa de la imagen; el entrypoint los enlaza al volumen sites
 RUN cp -r /home/frappe/frappe-bench/sites/assets /home/frappe/frappe-bench/assets && \
   rm -rf /home/frappe/frappe-bench/sites/assets
-
-# Socket del servidor de Flow; el compose lo comparte entre el servicio flow, el backend y los workers.
-RUN mkdir -p /home/frappe/frappe-bench/flow-server
 
 VOLUME [ \
   "/home/frappe/frappe-bench/sites", \
