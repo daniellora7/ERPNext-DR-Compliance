@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import getdate
 
 from erpnext_rd.dgii_fiscal.ncf import es_empresa_rd
+from erpnext_rd.navegacion import limpiar_menu
 from erpnext_rd.rd_compliance import perfil
 
 
@@ -27,6 +28,9 @@ class PerfilTributarioRD(Document):
 			frappe.db.set_value(
 				"Company", self.company, "rd_perfil_tributario", self.name, update_modified=False
 			)
+		# Las declaraciones del menú dependen del perfil (navegacion.filtrar_declaraciones)
+		limpiar_menu()
 
 	def on_trash(self):
 		frappe.db.set_value("Company", self.company, "rd_perfil_tributario", None, update_modified=False)
+		limpiar_menu()
