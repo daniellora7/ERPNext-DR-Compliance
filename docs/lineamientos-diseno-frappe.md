@@ -55,7 +55,7 @@ Resumen de los lineamientos oficiales de Frappe (consultados el 2026-10-15) para
 
 ## Componentes
 
-Usar los de frappe-ui antes que HTML propio: `Button`, `TextInput`, `Select`, `Dialog`, `Dropdown`, `Badge`, `Tabs`, `Toast`, `Alert`, `PageHeader`, `Sidebar`, `DesktopShell`, `Skeleton`, `LoadingText`, etc. Cada uno trae sus estados (normal, hover, foco, activo, deshabilitado, cargando).
+Usar los de frappe-ui antes que HTML propio: `Button`, `TextInput`, `Select`, `Dialog`, `Dropdown`, `Badge`, `Tabs`, `Toast`, `Alert`, `PageHeader`, `Sidebar`, `DesktopShell`, `Skeleton`, `LoadingText`, `List` (de `frappe-ui/list`, para las listas y tablas), etc. Cada uno trae sus estados (normal, hover, foco, activo, deshabilitado, cargando).
 
 ## Lista de revisión (RD Compliance y Nómina RD)
 

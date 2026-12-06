@@ -15,6 +15,7 @@ SOLO_POST = [
 	"erpnext_rd.ecf.emision.entregar",
 	"erpnext_rd.ecf.recepcion.aprobar",
 	"erpnext_rd.ecf.recepcion.reenviar_aprobacion",
+	"erpnext_rd.nomina_rd.portal.solicitar_permiso",
 	"erpnext_rd.nomina_rd.regalia.crear_regalias",
 	"erpnext_rd.nomina_rd.subsidios.salario_desde_nomina",
 	"erpnext_rd.padron_rnc.padron.encolar_sincronizacion",
@@ -23,17 +24,20 @@ SOLO_POST = [
 ]
 
 
+def _metodos(funcion) -> list[str]:
+	"""Métodos HTTP permitidos. Frappe los guardaba en una lista y desde v16.63 en una tupla."""
+	return list(frappe.allowed_http_methods_for_whitelisted_func.get(funcion) or [])
+
+
 class TestSeguridad(IntegrationTestCase):
 	def test_metodos_que_escriben_solo_por_post(self):
 		for ruta in SOLO_POST:
 			funcion = frappe.get_attr(ruta)
-			self.assertEqual(frappe.allowed_http_methods_for_whitelisted_func.get(funcion), ["POST"], ruta)
+			self.assertEqual(_metodos(funcion), ["POST"], ruta)
 
 	def test_metodos_de_controlador_que_escriben_solo_por_post(self):
 		# frappe.get_attr no resuelve métodos de clase: se toman de la clase importada
 		from erpnext_rd.ecf.doctype.anulacion_encf.anulacion_encf import AnulacionENCF
 
 		for funcion in [AnulacionENCF.enviar_dgii]:
-			self.assertEqual(
-				frappe.allowed_http_methods_for_whitelisted_func.get(funcion), ["POST"], funcion.__qualname__
-			)
+			self.assertEqual(_metodos(funcion), ["POST"], funcion.__qualname__)

@@ -5,6 +5,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from erpnext_rd.rd_compliance import recordatorios
+from erpnext_rd.tests.utils import config_temporal
 
 EMPRESA = "_Test Empresa RD"
 
@@ -15,7 +16,8 @@ def vencimientos(company, anio, mes):
 
 class TestRecordatorios(IntegrationTestCase):
 	def setUp(self):
-		frappe.db.set_single_value(
+		config_temporal(
+			self,
 			"Configuracion DGII",
 			{
 				"recordatorios_activos": 1,
@@ -104,7 +106,7 @@ class TestRecordatorios(IntegrationTestCase):
 		self.assertIn("Vence hoy", kwargs["message"])
 
 	def test_desactivados_no_envian(self):
-		frappe.db.set_single_value("Configuracion DGII", "recordatorios_activos", 0)
+		config_temporal(self, "Configuracion DGII", "recordatorios_activos", 0)
 		frappe.clear_document_cache("Configuracion DGII", "Configuracion DGII")
 		with patch.object(frappe, "sendmail") as sendmail:
 			self.assertEqual(recordatorios.enviar_recordatorios(date(2026, 10, 12)), 0)

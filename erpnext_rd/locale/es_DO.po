@@ -2,19 +2,17 @@
 # Frappe carga primero el español (es.po de todas las apps) y encima esto: aquí van solo los términos
 # que en RD se dicen distinto. Cada término se cambia en todos los textos que lo usan, no solo en la etiqueta:
 # RNC / Cédula, conduce (Delivery Note), feriado (Holiday), forma de pago (Mode of Payment, como la DGII),
-# celular, POS (no TPV ni PdV), preaviso, fecha de salida, liquidación final y cotización de proveedor.
+# celular, POS (no TPV ni PdV), preaviso, fecha de salida, liquidación final, cotización de proveedor,
+# puesto (Designation), volante de pago (Salary Slip), ponche (Employee Checkin), recepción de mercancía
+# (Purchase Receipt), ajuste de inventario, conciliación, horas extras, cliente potencial (Lead),
+# vendedor (Sales Person), inducción (Onboarding) y vacante (Job Opening).
 msgid ""
 msgstr ""
-"Project-Id-Version: erpnext_rd
-"
-"Language: es_DO
-"
-"MIME-Version: 1.0
-"
-"Content-Type: text/plain; charset=UTF-8
-"
-"Content-Transfer-Encoding: 8bit
-"
+"Project-Id-Version: erpnext_rd\n"
+"Language: es_DO\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
 
 msgid "Tax ID"
 msgstr "RNC / Cédula"
@@ -678,3 +676,849 @@ msgstr "Introduzca primero el número de celular."
 
 msgid "Assignment start date cannot be outside holiday list dates"
 msgstr "La fecha de inicio de la asignación no puede quedar fuera de las fechas de la lista de feriados"
+
+# --- Designation = puesto (no «designación») ---
+msgid "Appraisal Template not found for some designations."
+msgstr "No se encontró la plantilla de evaluación para algunos puestos."
+
+msgid "Designation"
+msgstr "Puesto"
+
+msgid "Designation Skill"
+msgstr "Habilidad del puesto"
+
+msgid "Designation: {0}"
+msgstr "Puesto: {0}"
+
+msgid "Employees by branch, department, designation or grade."
+msgstr "Empleados por sucursal, departamento, puesto o grado."
+
+msgid "For Designation "
+msgstr "Para el puesto "
+
+msgid "Interview Type {0} is only applicable for Designation {1}"
+msgstr "El tipo de entrevista {0} solo aplica al puesto {1}"
+
+msgid "Interview Type {0} is only applicable for the Designation {1}"
+msgstr "El tipo de entrevista {0} solo aplica al puesto {1}"
+
+msgid "Interview Type {0} is only for Designation {1}. Job Applicant has applied for the role {2}"
+msgstr "El tipo de entrevista {0} es solo para el puesto {1}. El candidato se postuló al puesto {2}"
+
+msgid "No Staffing Plans found for this Designation"
+msgstr "No se encontraron planes de personal para este puesto"
+
+msgid "Openings, applicants and offers for each designation in a staffing plan."
+msgstr "Vacantes, candidatos y ofertas de cada puesto en un plan de personal."
+
+msgid "Please enter the designation"
+msgstr "Por favor, introduzca el puesto"
+
+msgid "Please select Company and Designation"
+msgstr "Seleccione empresa y puesto"
+
+msgid "Staffing Plan {0} already exist for designation {1}"
+msgstr "El plan de dotación de personal {0} ya existe para el puesto {1}"
+
+# --- Salary Slip = volante de pago ---
+msgid " Salary slips starting on or after this date will be considered for arrear calculations"
+msgstr " Los volantes de pago con fecha de inicio igual o posterior a esta fecha se tomarán en cuenta para el cálculo de retroactivos"
+
+msgid "An earning or deduction on the salary slip, such as Basic or Provident Fund. See [Salary Component](https://docs.frappe.io/hr/salary-component)."
+msgstr "Un ingreso o una deducción del volante de pago, como el salario básico o el fondo de pensiones. Vea [Componente salarial](https://docs.frappe.io/hr/salary-component)."
+
+msgid "Are you sure you want to email the selected salary slips?"
+msgstr "¿Está seguro de que desea enviar por correo electrónico los volantes de pago seleccionados?"
+
+msgid "Cannot calculate payroll correction for salary component {0} because salary slip {1} has zero {2}."
+msgstr "No se puede calcular la corrección de nómina del componente salarial {0} porque el volante de pago {1} tiene {2} en cero."
+
+msgid "Cannot create Salary Slip for Employee joining after Payroll Period"
+msgstr "No se puede crear un volante de pago para un empleado con fecha de incorporación posterior al período de nómina"
+
+msgid "Cannot create Salary Slip for Employee who has left before Payroll Period"
+msgstr "No se puede crear un volante de pago para un empleado que se ha dado de baja antes del período de nómina"
+
+msgid "Cannot create Salary Slip: no active Salary Structure is assigned to employee {0}."
+msgstr "No se puede crear el volante de pago: el empleado {0} no tiene una estructura salarial activa asignada."
+
+msgid "Click {0} to change the configuration and then resave salary slip"
+msgstr "Haga clic {0} para cambiar la configuración y luego vuelva a guardar el volante de pago"
+
+msgid "Could not submit some Salary Slips: {}"
+msgstr "No se pudieron validar algunos volantes de pago: {}"
+
+msgid "Create Salary Slip"
+msgstr "Crear volante de pago"
+
+msgid "Create Salary Slips"
+msgstr "Crear volantes de pago"
+
+msgid "Creates salary slips for everyone in a period and books the salary. See [Payroll Entry](https://docs.frappe.io/hr/payroll-entry)."
+msgstr "Crea los volantes de pago de todos en un período y contabiliza el salario. Vea [Entrada de nómina](https://docs.frappe.io/hr/payroll-entry)."
+
+msgid "Creating Salary Slips..."
+msgstr "Creando volantes de pago..."
+
+msgid "Email Salary Slip to Employee"
+msgstr "Enviar el volante de pago al empleado por correo"
+
+msgid "Email Salary Slips"
+msgstr "Enviar volantes de pago por correo electrónico"
+
+msgid "Emails salary slip to employee based on preferred email selected in Employee"
+msgstr "Envíe por correo electrónico el volante de pago al empleado basándose en el correo electrónico preferido seleccionado en Empleado"
+
+msgid "Encrypt Salary Slips in Emails"
+msgstr "Cifrar los volantes de pago en los correos"
+
+msgid "Every salary slip in a period, component by component."
+msgstr "Todos los volantes de pago de un período, componente por componente."
+
+msgid "If checked, hides and disables Rounded Total field in Salary Slips"
+msgstr "Si está marcado, oculta y desactiva el campo Total redondeado en los volantes de pago"
+
+msgid "If enabled, the component will not be displayed in the salary slip if the amount is zero"
+msgstr "Si se activa, el componente no se muestra en el volante de pago cuando el monto es cero"
+
+msgid "If you are using loans in salary slips, please install the {0} app from Frappe Cloud Marketplace or GitHub to continue using loan integration with payroll."
+msgstr "Si utiliza préstamos en los volantes de pago, instale la aplicación {0} desde Frappe Cloud Marketplace o GitHub para seguir usando la integración de préstamos con nómina."
+
+msgid "No Salary Slip found for Employee: {0}"
+msgstr "No se encontró ningún volante de pago para el empleado: {0}"
+
+msgid "No Salary Slips with {0} found for employee {1} for payroll period {2}."
+msgstr "No se encontraron volantes de pago con {0} para el empleado {1} en el período de nómina {2}."
+
+msgid "No applicable Earning component found in last salary slip for Gratuity Rule: {0}"
+msgstr "No se encontró ningún componente de ingreso aplicable en el último volante de pago para la regla de indemnización por cese: {0}"
+
+msgid "No arrear components found in the existing salary slips."
+msgstr "No se encontraron componentes de retroactivo en los volantes de pago existentes."
+
+msgid "No arrear components found in the salary slip. Ensure Arrear Component is checked in the Salary Component master."
+msgstr "No se encontraron componentes de retroactivo en el volante de pago. Verifique que el componente salarial tenga marcado Componente de retroactivo."
+
+msgid "No salary slip found to submit for the above selected criteria OR salary slip already submitted"
+msgstr "No se ha presentado ningún volante de pago para los criterios seleccionados anteriormente o el volante de pago ya fue validado"
+
+msgid "No salary slips found for the selected employee from {0}"
+msgstr "No se encontraron volantes de pago para el empleado seleccionado desde {0}"
+
+msgid "Note: Your salary slip is password protected, the password to unlock the PDF is of the format {0}."
+msgstr "Nota: Su volante de pago está protegido con contraseña; la contraseña para desbloquear el PDF tiene el formato {0}."
+
+msgid "Paid via Salary Slip"
+msgstr "Pagado mediante volante de pago"
+
+msgid "Password policy for Salary Slips is not set"
+msgstr "No se ha definido la política de contraseñas de los volantes de pago"
+
+msgid "Pay via Salary Slip"
+msgstr "Pagar mediante volante de pago"
+
+msgid "Please select the salary slips to email"
+msgstr "Seleccione los volantes de pago que desea enviar por correo electrónico"
+
+msgid "Please specify {0} and {1} (if any), for the correct tax calculation in future salary slips."
+msgstr "Especifique {0} y {1} (si los hubiera), para el cálculo correcto de impuestos en los volantes de pago futuros."
+
+msgid "Preview Salary Slip"
+msgstr "Vista previa del volante de pago"
+
+msgid "Process leave encashment via a separate Payment Entry instead of Salary Slip"
+msgstr "Procesar la liquidación de permisos mediante una entrada de pago separada en lugar del volante de pago"
+
+msgid "Salary Slip"
+msgstr "Volante de pago"
+
+msgid "Salary Slip Based on Timesheet"
+msgstr "Volante de pago según registro de horas"
+
+msgid "Salary Slip ID"
+msgstr "ID del volante de pago"
+
+msgid "Salary Slip Leave"
+msgstr "Ausencia en volante de pago"
+
+msgid "Salary Slip Loan"
+msgstr "Préstamo del volante de pago"
+
+msgid "Salary Slip Reference"
+msgstr "Referencia de volante de pago"
+
+msgid "Salary Slip Timesheet"
+msgstr "Registro de horas del volante de pago"
+
+msgid "Salary Slip already exists for {0} for the given dates"
+msgstr "Ya existe un volante de pago de {0} para esas fechas"
+
+msgid "Salary Slip creation is queued. It may take a few minutes"
+msgstr "La creación de volantes de pago está en cola. Puede tardar unos minutos"
+
+msgid "Salary Slip not found."
+msgstr "No se encontró el volante de pago."
+
+msgid "Salary Slip of employee {0} already created for this period"
+msgstr "Ya se creó el volante de pago del empleado {0} para este período"
+
+msgid "Salary Slip of employee {0} already created for time sheet {1}"
+msgstr "Ya se creó el volante de pago del empleado {0} para el registro de horas {1}"
+
+msgid "Salary Slip submission is queued. It may take a few minutes"
+msgstr "La validación de volantes de pago está en cola. Puede tardar unos minutos"
+
+msgid "Salary Slip {0} failed for Payroll Entry {1}"
+msgstr "Volante de pago {0} fallido para la entrada de nómina {1}"
+
+msgid "Salary Slip {0} failed. You can resolve the {1} and retry {0}."
+msgstr "Volante de pago {0} fallido. Puede resolver el {1} y reintentar {0}."
+
+msgid "Salary Slips"
+msgstr "Volantes de pago"
+
+msgid "Salary Slips Created"
+msgstr "Volantes de pago creados"
+
+msgid "Salary Slips Submitted"
+msgstr "Volantes de pago validados"
+
+msgid "Salary Slips already exist for employees {}, and will not be processed by this payroll."
+msgstr "Ya existen volantes de pago para los empleados {}, y no serán procesados por esta nómina."
+
+msgid "Salary Slips submitted for period from {0} to {1}"
+msgstr "Se han validado los volantes de pago del período desde {0} hasta {1}"
+
+msgid "Salary slip emails have been enqueued for sending. Check {0} for status."
+msgstr "Los correos electrónicos de los volantes de pago se han puesto en cola para su envío. Consulte {0} para ver el estado."
+
+msgid "Show Leave Balances in Salary Slip"
+msgstr "Mostrar saldos de permisos en el volante de pago"
+
+msgid "Show Salary Slip"
+msgstr "Mostrar volante de pago"
+
+msgid "Submit Salary Slip"
+msgstr "Validar volante de pago"
+
+msgid "Submitting Salary Slips and creating Journal Entry..."
+msgstr "Validando volantes de pago y creando el asiento contable..."
+
+msgid "Submitting Salary Slips..."
+msgstr "Validando volantes de pago..."
+
+msgid "The Assigned Salary Structure {0} for the employee {1} does not have a Salary Component configured for Salary Slip based on Timesheet."
+msgstr "La estructura salarial {0} asignada al empleado {1} no tiene un componente salarial configurado para volantes de pago basados en registros de horas."
+
+msgid "The Assigned Salary Structure {0} for the employee {1} is not configured for Salary Slip based on Timesheet."
+msgstr "La estructura salarial {0} asignada al empleado {1} no está configurada para volantes de pago basados en registros de horas."
+
+msgid "The date on which Salary Component with Amount will contribute for Earnings/Deduction in Salary Slip. "
+msgstr "Fecha en la que el componente salarial con su monto se suma a los ingresos o deducciones del volante de pago. "
+
+msgid "The salary slip emailed to the employee will be password protected, the password will be generated based on the password policy."
+msgstr "El volante de pago enviado por correo electrónico al empleado estará protegido por contraseña, la contraseña se generará en función de la política de contraseña."
+
+msgid "There's no Employee with Salary Structure: {0}. Assign {1} to an Employee to preview Salary Slip"
+msgstr "No hay ningún Empleado con la Estructura salarial: {0}. Asigne {1} a un Empleado para previsualizar el volante de pago"
+
+msgid "This will overwrite the tax component {0} in the salary slip and tax won't be calculated based on the Income Tax Slabs"
+msgstr "Esto sobrescribirá el componente fiscal {0} en el volante de pago y el impuesto no se calculará según los tramos del impuesto sobre la renta"
+
+msgid "This will submit Salary Slips and create accrual Journal Entry. Do you want to proceed?"
+msgstr "Esto validará los volantes de pago y creará el asiento contable de la provisión. ¿Desea continuar?"
+
+msgid "Total Working Days must be greater than zero. Please review Salary Slip {0}."
+msgstr "El total de días laborables debe ser mayor que cero. Revise el volante de pago {0}."
+
+msgid "Total salary booked against this component for this employee from the beginning of the year (payroll period or fiscal year) up to the current salary slip's end date."
+msgstr "Salario total registrado para este componente y este Empleado desde el inicio del año (período de nómina o año fiscal) hasta la fecha de finalización del volante de pago actual."
+
+msgid "Total salary booked for this employee from the beginning of the month up to the current salary slip's end date."
+msgstr "Salario total registrado para este Empleado desde el inicio del mes hasta la fecha de finalización del volante de pago actual."
+
+msgid "Total salary booked for this employee from the beginning of the year (payroll period or fiscal year) up to the current salary slip's end date."
+msgstr "Salario total registrado para este Empleado desde el inicio del año (período de nómina o año fiscal) hasta la fecha de finalización del volante de pago actual."
+
+msgid "View Salary Slips"
+msgstr "Ver volantes de pago"
+
+# --- Employee Checkin = ponche ---
+msgid "A punch from a biometric device or the mobile app. Auto attendance turns these into attendance. See [Employee Checkin](https://docs.frappe.io/hr/employee-checkin)."
+msgstr "Un ponche de un reloj biométrico o de la aplicación móvil. La asistencia automática los convierte en asistencia. Vea [Ponche](https://docs.frappe.io/hr/employee-checkin)."
+
+msgid "A shift's working hours and the rules for marking attendance from check-ins. See [Shift Type](https://docs.frappe.io/hr/shift-type)."
+msgstr "El horario de un turno y las reglas para marcar la asistencia a partir de los ponches. Vea [Tipo de turno](https://docs.frappe.io/hr/shift-type)."
+
+msgid "Add Checkin"
+msgstr "Agregar ponche"
+
+msgid "Add Checkin for Another Employee"
+msgstr "Agregar ponche de otro empleado"
+
+msgid "An attendance record is linked to this checkin. Please cancel the attendance before modifying time."
+msgstr "Hay un registro de asistencia vinculado a este ponche. Cancele la asistencia antes de modificar la hora."
+
+msgid "Automatically update Last Sync of Checkin"
+msgstr "Actualizar automáticamente la última sincronización del ponche"
+
+msgid "Begin check-in before shift start time (in minutes)"
+msgstr "Comience el ponche de entrada antes de la hora de inicio del turno (en minutos)"
+
+msgid "Cannot cancel Shift Assignment: {0} as it is linked to Employee Checkin: {1}"
+msgstr "No se puede cancelar la asignación de turno: {0} porque está vinculada al ponche: {1}"
+
+msgid "Checkin Radius"
+msgstr "Radio de ponche"
+
+msgid "Determine Check-in and Check-out"
+msgstr "Determinar el ponche de entrada y el ponche de salida"
+
+msgid "Employee Checkin History"
+msgstr "Historial de ponches"
+
+msgid "Employee was marked Absent due to missing Employee Checkins."
+msgstr "El empleado se marcó como ausente debido a la falta de ponches."
+
+msgid "Employee was marked Absent for other half due to missing Employee Checkins."
+msgstr "El empleado se marcó como ausente en la otra mitad debido a la falta de ponches."
+
+msgid "First Check-in and Last Check-out"
+msgstr "Primer ponche de entrada y último ponche de salida"
+
+msgid "If enabled, auto attendance will be marked on holidays if Employee Checkins exist"
+msgstr "Si está habilitado, la asistencia automática se marcará en los festivos si existen ponches."
+
+msgid "Include Shift Attendance Without Checkins"
+msgstr "Incluir asistencia por turno sin ponches"
+
+msgid "Last Known Successful Sync of Employee Checkin. Reset this only if you are sure that all Logs are synced from all the locations. Please don't modify this if you are unsure."
+msgstr "Última sincronización exitosa conocida del ponche. Restablezca esto solo si está seguro de que todos los registros están sincronizados desde todas las ubicaciones. No modifique esto si no está seguro."
+
+msgid "Last Sync of Checkin"
+msgstr "Última sincronización de ponches"
+
+msgid "Mark attendance based on 'Employee Checkin' for Employees assigned to this shift."
+msgstr "Marque la asistencia basada en &#39;Ponche&#39; para los empleados asignados a este turno."
+
+msgid "No check-ins yet"
+msgstr "Todavía no hay ponches"
+
+msgid "Number of days after the shift ends before marking Absent for missing attendance. Set to 0 to mark Absent on the same day, right after the shift's checkout window closes (requires 'Automatically update Last Sync of Checkin' to be enabled)."
+msgstr "Días después del fin del turno antes de marcar Ausente por falta de asistencia. Ponga 0 para marcar Ausente el mismo día, en cuanto cierre la ventana de salida del turno (requiere activar 'Actualizar automáticamente la última sincronización de ponches')."
+
+msgid "Recommended for a single biometric device / checkins via mobile app"
+msgstr "Recomendado para un único dispositivo biométrico / ponches a través de la aplicación móvil"
+
+msgid "Record a check-in"
+msgstr "Registrar un ponche"
+
+msgid "Strictly based on Log Type in Employee Checkin"
+msgstr "Solo según el tipo de registro del ponche"
+
+msgid "The time after the shift start time when check-in is considered as late (in minutes)."
+msgstr "El tiempo después del horario de inicio del turno cuando el ponche de entrada se considera tarde (en minutos)."
+
+msgid "The time before the shift start time during which Employee Check-in is considered for attendance."
+msgstr "El tiempo antes de la hora de inicio del turno durante el cual se considera la el ponche de entrada del empleado."
+
+msgid "Unlinked Attendance record from Employee Checkins: {}"
+msgstr "Registro de asistencia desvinculado de los ponches: {}"
+
+# --- Purchase Receipt = recepción de mercancía ---
+msgid "A quality inspection must be completed before generating a Purchase Receipt for this item."
+msgstr "Debe completarse una inspección de calidad antes de generar una recepción de mercancía para este artículo."
+
+msgid "Allow purchase invoice creation without purchase receipt"
+msgstr "Permitir crear factura de compra sin recepción de mercancía"
+
+msgid "Auto create Purchase Receipt"
+msgstr "Crear automáticamente recepción de mercancía"
+
+msgid "Cannot create Stock Reservation Entries for future dated Purchase Receipts."
+msgstr "No se pueden crear entradas de reserva de stock para recepciones de mercancía con fecha futura."
+
+msgid "Charges are updated in Purchase Receipt against each item"
+msgstr "Los cargos se actualizan en la recepción de mercancía de cada artículo."
+
+msgid "Create Purchase Receipt"
+msgstr "Crear recepción de mercancía"
+
+msgid "Creating Purchase Receipt ..."
+msgstr "Creando recepción de mercancía..."
+
+msgid "If checked, updates inventory; stock and accounting entries are created together. Leave unchecked if a Purchase Receipt is created separately."
+msgstr "Si está marcado, actualiza el inventario; los asientos de stock y contables se crean juntos. Déjelo sin marcar si se crea una recepción de mercancía por separado."
+
+msgid "If this option is configured 'Yes', ERPNext will prevent you from creating a Purchase Invoice without creating a Purchase Receipt first. This configuration can be overridden for a particular supplier by enabling the 'Allow Purchase Invoice Creation Without Purchase Receipt' checkbox in the Supplier master."
+msgstr "Si esta opción está configurada como &#39;Sí&#39;, ERPNext le impedirá crear una Factura de Compra sin crear primero una recepción de mercancía. Esta configuración se puede anular para un proveedor en particular activando la casilla de verificación &quot;Permitir la creación de facturas de compra sin recepción de mercancía&quot; en el maestro de proveedores."
+
+msgid "Incorrect Reference Document (Purchase Receipt Item)"
+msgstr "Documento de referencia incorrecto (partida de recepción de mercancía)"
+
+msgid "Is Purchase Receipt required for Purchase Invoice creation?"
+msgstr "¿Se requiere recepción de mercancía para crear la factura de compra?"
+
+msgid "Item must be added using 'Get Items from Purchase Receipts' button"
+msgstr "El producto debe ser agregado utilizando el botón 'Obtener productos desde recepciones de mercancía'"
+
+msgid "Mandatory Purchase Receipt"
+msgstr "Recepción de mercancía obligatoria"
+
+msgid "New Serial No cannot have Warehouse. Warehouse must be set by Stock Entry or Purchase Receipt"
+msgstr "El número de serie no tiene almacén asignado. El almacén debe establecerse por entradas de inventario o recepciones de mercancía"
+
+msgid "Over Billing Allowance exceeded for Purchase Receipt Item {0} ({1}) by {2}%"
+msgstr "Se superó la tolerancia de sobrefacturación del artículo de la recepción de mercancía {0} ({1}) en un {2} %"
+
+msgid "Please create purchase receipt or purchase invoice for the item {0}"
+msgstr "Cree una recepción de mercancía o una factura de compra para el artículo {0}"
+
+msgid "Please enter Purchase Receipt first"
+msgstr "Por favor, ingrese primero la recepción de mercancía"
+
+msgid "Purchase Receipt"
+msgstr "Recepción de mercancía"
+
+msgid "Purchase Receipt (Draft) will be auto-created on submission of Subcontracting Receipt."
+msgstr "La recepción de mercancía (borrador) se creará automáticamente al validar el recibo de subcontratación."
+
+msgid "Purchase Receipt Detail"
+msgstr "Detalle de la recepción de mercancía"
+
+msgid "Purchase Receipt Item"
+msgstr "Artículo de la recepción de mercancía"
+
+msgid "Purchase Receipt Item Supplied"
+msgstr "Artículo suministrado de la recepción de mercancía"
+
+msgid "Purchase Receipt No"
+msgstr "Recepción de mercancía No."
+
+msgid "Purchase Receipt Required"
+msgstr "Recepción de mercancía requerida"
+
+msgid "Purchase Receipt Required for item {}"
+msgstr "Se requiere recepción de mercancía para el artículo {}"
+
+msgid "Purchase Receipt Trends"
+msgstr "Tendencias de recepciones de mercancía"
+
+msgid "Purchase Receipt Trends "
+msgstr "Tendencias de recepciones de mercancía "
+
+msgid "Purchase Receipt doesn't have any Item for which Retain Sample is enabled."
+msgstr "La recepción de mercancía no tiene ningún artículo para el que esté habilitada la opción Conservar muestra."
+
+msgid "Purchase Receipt {0} created."
+msgstr "Recepción de mercancía {0} creada."
+
+msgid "Purchase Receipt {0} is not submitted"
+msgstr "La recepción de mercancía {0} no está validada"
+
+msgid "Reference Purchase Receipt"
+msgstr "Recepción de mercancía de referencia"
+
+msgid "Return Against Purchase Receipt"
+msgstr "Devolución contra recepción de mercancía"
+
+msgid "Row {0}: Expense Head changed to {1} as no Purchase Receipt is created against Item {2}."
+msgstr "Fila {0}: el encabezado de gasto cambió a {1} ya que no se crea ninguna recepción de mercancía para el artículo {2}."
+
+msgid "Row {0}: Expense Head changed to {1} because expense is booked against this account in Purchase Receipt {2}"
+msgstr "Fila {0}: Cabecera de Gasto cambiada a {1} porque el gasto se contabiliza contra esta cuenta en la recepción de mercancía {2}"
+
+msgid "Stock cannot be updated for Purchase Invoice {0} because a Purchase Receipt {1} has already been created for this transaction. Please disable the 'Update Stock' checkbox in the Purchase Invoice and save the invoice."
+msgstr "No se puede actualizar el stock de la factura de compra {0} porque ya se creó la recepción de mercancía {1} de esta transacción. Desactive «Actualizar stock» en la factura de compra y guárdela."
+
+msgid "Stock goes up in the warehouse you receive into, and the bill can be made from the receipt. See [Purchase Receipt](https://docs.frappe.io/erpnext/user/manual/en/purchase-receipt)."
+msgstr "El stock sube en el almacén de recepción, y la factura se puede hacer desde la recepción. Consulta [Recepción de mercancía](https://docs.frappe.io/erpnext/user/manual/en/purchase-receipt)."
+
+msgid "Stock will be reserved on submission of <b>Purchase Receipt</b> created against Material Request for Sales Order."
+msgstr "El stock se reservará tras la presentación de la <b>recepción de mercancía</b> creada contra la Solicitud de material para la Orden de venta."
+
+msgid "This is done to handle accounting for cases when Purchase Receipt is created after Purchase Invoice"
+msgstr "Esto se hace para manejar la contabilidad de los casos en los que la recepción de mercancía se crea después de la factura de compra."
+
+msgid "To submit the invoice without purchase receipt please set {0} as {1} in {2}"
+msgstr "Para enviar la factura sin recepción de mercancía, configure {0} como {1} en {2}"
+
+msgid "Update Billed Amount in Purchase Receipt"
+msgstr "Actualizar el importe facturado en la recepción de mercancía"
+
+msgid "Users can enable the checkbox If they want to adjust the incoming rate (set using purchase receipt) based on the purchase invoice rate."
+msgstr "Los usuarios pueden habilitar la casilla de verificación si desean ajustar la tarifa entrante (establecida mediante la recepción de mercancía) en función de la tarifa de la factura de compra."
+
+msgid "Warn or stop if Item rate is changed in Purchase Invoice or Purchase Receipt generated from a Purchase Order."
+msgstr "Avisar o detener si se cambia la tarifa del artículo en factura de compra o recepción de mercancía generados a partir de un pedido de compra."
+
+msgid "{0} account not found while submitting purchase receipt"
+msgstr "{0} Cuenta no encontrada al enviar recepción de mercancía"
+
+# --- Landed Cost Voucher = liquidación de costos de importación ---
+msgid "Accounting Entry for Landed Cost Voucher for SCR {0}"
+msgstr "Asiento contable de la liquidación de costos de importación de SCR {0}"
+
+msgid "Exchange rate {0} does not match the exchange rate of Purchase Receipt {1}. Use the same exchange rate as the Purchase Receipt or enable {2} in {3} to adjust the landed cost based on this invoice."
+msgstr "El tipo de cambio {0} no coincide con el del recibo de compra {1}. Use el mismo tipo de cambio que el recibo de compra o active {2} en {3} para ajustar el costo de importación según esta factura."
+
+msgid "Item valuation rate is recalculated considering landed cost voucher amount"
+msgstr "La tasa de valoración del artículo se recalcula teniendo en cuenta el importe de la liquidación de costos de importación"
+
+msgid "Landed Cost"
+msgstr "Costo de importación"
+
+msgid "Landed Cost Help"
+msgstr "Ayuda para costos de importación"
+
+msgid "Landed Cost Id"
+msgstr "ID de costo de importación"
+
+msgid "Landed Cost Item"
+msgstr "Costos de importación"
+
+msgid "Landed Cost Purchase Receipt"
+msgstr "Recepción de mercancía de la liquidación"
+
+msgid "Landed Cost Report"
+msgstr "Informe de costo de importación"
+
+msgid "Landed Cost Taxes and Charges"
+msgstr "Impuestos, cargos y costos de importación"
+
+msgid "Landed Cost Vendor Invoice"
+msgstr "Factura de proveedor de costo de importación"
+
+msgid "Landed Cost Voucher"
+msgstr "Liquidación de costos de importación"
+
+msgid "Landed Cost Voucher Amount"
+msgstr "Monto de costos de importación"
+
+msgid "Please create Landed Cost Vouchers against Invoices that have 'Update Stock' enabled."
+msgstr "Por favor, cree liquidaciones de costos de importación contra facturas que tengan activada la opción \"Actualizar existencias\"."
+
+msgid "Total Landed Cost (Company Currency)"
+msgstr "Costo de importación total (moneda de la empresa)"
+
+msgid "Via Landed Cost Voucher"
+msgstr "Vía liquidación de costos de importación"
+
+# --- Stock Reconciliation = ajuste de inventario ---
+msgid "Account to track value added to stock via Stock Entry, Stock Reconciliation or Landed Cost Voucher"
+msgstr "Cuenta para registrar el valor añadido al stock mediante entrada de stock, ajuste de inventario o comprobante de costes de aterrizaje"
+
+msgid "Books Purchase Expense and Expenses Added To Stock account pairs against stock value. On enabling this, the accounts become mandatory in Company or Item Defaults for Purchase Receipt, Purchase Invoice, Stock Entry, Stock Reconciliation and Landed Cost Voucher"
+msgstr "Contabiliza pares de cuentas de gasto de compra y gastos añadidos al stock frente al valor del stock. Al activarlo, las cuentas pasan a ser obligatorias en la empresa o en los valores predeterminados del artículo para recibo de compra, factura de compra, entrada de stock, ajuste de inventario y comprobante de costes de aterrizaje"
+
+msgid "Create Stock Reconciliation"
+msgstr "Crear ajuste de inventario"
+
+msgid "Difference Account must be a Asset/Liability type account, since this Stock Reconciliation is an Opening Entry"
+msgstr "Una cuenta distinta debe ser del tipo Activo / Pasivo, ya que el ajuste de inventario es una entrada de apertura"
+
+msgid "How much of each item is on your shelves, and what it is worth. From here, every receipt and delivery keeps it up to date. See [Stock Reconciliation](https://docs.frappe.io/erpnext/user/manual/en/stock-reconciliation)."
+msgstr "Cuánto hay de cada artículo en tus estanterías y cuánto vale. A partir de aquí, cada recepción y entrega lo mantiene al día. Consulta [Ajuste de inventario](https://docs.frappe.io/erpnext/user/manual/en/stock-reconciliation)."
+
+msgid "Note: To merge the items, create a separate Stock Reconciliation for the old item {0}"
+msgstr "Nota: Para fusionar los artículos, cree un ajuste de inventario separado para el antiguo artículo {0}."
+
+msgid "Opening Stock for serialised or batch items must be set via the Stock Reconciliation form."
+msgstr "El stock inicial de artículos serializados o por lotes debe definirse mediante el formulario de ajuste de inventario."
+
+msgid "Opening Stock reconciliation created with zero valuation rate: {0}"
+msgstr "Ajuste de inventario inicial creado con tarifa de valoración cero: {0}"
+
+msgid "Opening Stock reconciliation created: {0}"
+msgstr "Ajuste de inventario inicial creado: {0}"
+
+msgid "Opening stock creation has been queued and will be created in the background. Please check the Stock Reconciliation after some time."
+msgstr "La creación del stock inicial está en cola y se hará en segundo plano. Consulte el ajuste de inventario más tarde."
+
+msgid "Please set a Temporary Opening account for company {0} to create an Opening Stock reconciliation."
+msgstr "Defina una cuenta de apertura temporal de la empresa {0} para crear un ajuste de inventario inicial."
+
+msgid "Row #{0}: You cannot use the inventory dimension '{1}' in Stock Reconciliation to modify the quantity or valuation rate. Stock reconciliation with inventory dimensions is intended solely for performing opening entries."
+msgstr "Fila #{0}: No se puede utilizar la dimensión de inventario '{1}' en el ajuste de inventario para modificar la cantidad o la tasa de valoración. El ajuste de inventario con las dimensiones de inventario está destinado únicamente a realizar asientos de apertura."
+
+msgid "Stock Reconciliation"
+msgstr "Ajuste de inventario"
+
+msgid "Stock Reconciliation Item"
+msgstr "Artículo del ajuste de inventario"
+
+msgid "Stock Reconciliations"
+msgstr "Ajustes de inventario"
+
+msgid "The stock has been reserved for the following Items and Warehouses, un-reserve the same to {0} the Stock Reconciliation: <br /><br /> {1}"
+msgstr "El stock se ha reservado para los siguientes artículos y almacenes, anule la reserva del mismo en {0} el ajuste de inventario: <br /><br /> {1}"
+
+msgid "{0} units are reserved for Item {1} in Warehouse {2}, please un-reserve the same to {3} the Stock Reconciliation."
+msgstr "{0} unidades están reservadas para el artículo {1} en el almacén {2}, cancele la reserva de las mismas para {3} en el ajuste de inventario."
+
+# --- Reconciliation = conciliación ---
+msgid "A Reconciliation Job {0} is running for the same filters. Cannot reconcile now"
+msgstr "Se está ejecutando un trabajo de conciliación {0} para los mismos filtros. No se puede conciliar ahora."
+
+msgid "Auto Reconcile"
+msgstr "Conciliación automática"
+
+msgid "Auto Reconciliation"
+msgstr "Conciliación automática"
+
+msgid "Auto Reconciliation of Payments has been disabled. Enable it through {0}"
+msgstr "Conciliación automática de pagos ha sido desactivada. Habilítelo a través de {0}"
+
+msgid "Bank Reconciliation Tool"
+msgstr "Herramienta de conciliación bancaria"
+
+msgid "Before reconciliation"
+msgstr "Antes de Conciliación"
+
+msgid "Import a statement from your bank and pair each line with a payment, so your books agree with it. See [Bank Reconciliation](https://docs.frappe.io/erpnext/user/manual/en/bank-reconciliation)."
+msgstr "Importa un extracto de tu banco y empareja cada línea con un pago para que la contabilidad coincida. Consulta [Conciliación bancaria](https://docs.frappe.io/erpnext/user/manual/en/bank-reconciliation)."
+
+msgid "Partially Reconciled"
+msgstr "Parcialmente conciliado"
+
+msgid "Payment Reconciliation Invoice"
+msgstr "Factura para conciliación de pago"
+
+msgid "Payment Reconciliation Payment"
+msgstr "Pago para conciliación de saldo"
+
+msgid "Payment Reconciliation Settings"
+msgstr "Configuración de Conciliación de Pago"
+
+msgid "Reconciled"
+msgstr "Conciliado"
+
+msgid "Reconciliation Progress"
+msgstr "Progreso de la conciliación"
+
+msgid "Successfully Reconciled"
+msgstr "Conciliado exitosamente"
+
+msgid "Unreconciled"
+msgstr "No conciliado"
+
+msgid "{0} {1} Partially Reconciled"
+msgstr "{0} {1} Parcialmente conciliado"
+
+# --- Overtime = horas extras ---
+msgid "Actual Overtime Duration"
+msgstr "Duración real de horas extras"
+
+msgid "Create Overtime Slip For Eligible Employee(s)"
+msgstr "Crear hoja de horas extras para los empleados elegibles"
+
+msgid "Create Overtime Slips"
+msgstr "Crear hojas de horas extras"
+
+msgid "Date {0} is repeated in Overtime Details"
+msgstr "La fecha {0} se repite en Detalles de horas extras"
+
+msgid "Fetch Overtime Details"
+msgstr "Obtener detalles de horas extras"
+
+msgid "If checked, overtime slip creation can be handled as part of payroll processing"
+msgstr "Si está marcado, la creación de la hoja de horas extras puede gestionarse como parte del procesamiento de nómina"
+
+msgid "Maximum Overtime Hours Allowed"
+msgstr "Máximo de horas extras permitidas"
+
+msgid "Maximum Overtime Hours Allowed Per Day"
+msgstr "Máximo de horas extras permitidas por día"
+
+msgid "Multipliers that adjust the hourly overtime amount for specific scenarios\n\n"
+msgstr "Multiplicadores que ajustan el importe por hora de las horas extras para escenarios específicos\n\n"
+
+msgid "Overtime"
+msgstr "Horas extras"
+
+msgid "Overtime Details"
+msgstr "Detalles de horas extras"
+
+msgid "Overtime Duration"
+msgstr "Duración de horas extras"
+
+msgid "Overtime Duration for {0} is greater than Maximum Overtime Hours Allowed"
+msgstr "La duración de las horas extras para {0} es mayor que el máximo de horas extras permitidas"
+
+msgid "Overtime Salary Component"
+msgstr "Componente salarial de horas extras"
+
+msgid "Overtime Slip"
+msgstr "Hoja de horas extras"
+
+msgid "Overtime Slip Creation Error for {0}"
+msgstr "Error al crear la hoja de horas extras para {0}"
+
+msgid "Overtime Slip Creation Failed"
+msgstr "Fallo al crear la hoja de horas extras"
+
+msgid "Overtime Slip Step"
+msgstr "Paso de hoja de horas extras"
+
+msgid "Overtime Slip Submission Error for {0}"
+msgstr "Error al validar la hoja de horas extras para {0}"
+
+msgid "Overtime Slip Submission Failed"
+msgstr "Error al validar la hoja de horas extras"
+
+msgid "Overtime Slip Submitted"
+msgstr "Hoja de horas extras validada"
+
+msgid "Overtime Slip created for {0} employee(s)"
+msgstr "Hoja de horas extras creada para {0} empleado(s)"
+
+msgid "Overtime Slip creation is queued. It may take a few minutes"
+msgstr "La creación de la hoja de horas extras está en cola. Puede tardar unos minutos"
+
+msgid "Overtime Slip submission is queued. It may take a few minutes"
+msgstr "La validación de la hoja de horas extras está en cola. Puede tardar unos minutos"
+
+msgid "Overtime Slip:{0} has been created between {1} and {2}"
+msgstr "La hoja de horas extras:{0} se ha creado entre {1} y {2}"
+
+msgid "Overtime Slips Created"
+msgstr "Hojas de horas extras creadas"
+
+msgid "Overtime Slips submitted for {0} employee(s)"
+msgstr "Hojas de horas extras validadas para {0} empleado(s)"
+
+msgid "Overtime Type"
+msgstr "Tipo de horas extras"
+
+msgid "Overtime earnings will be booked under this salary component for payout."
+msgstr "Los ingresos por horas extras se reservarán en este componente salarial para el pago."
+
+msgid "Please fill in Employee, Posting Date, and Company before fetching overtime details."
+msgstr "Complete Empleado, Fecha de contabilización y Empresa antes de obtener los detalles de horas extras."
+
+msgid "Select Applicable Components for Overtime Type"
+msgstr "Seleccione los componentes aplicables para el tipo de horas extras"
+
+msgid "Select the salary components whose total will be used from the salary slip to calculate the hourly overtime rate."
+msgstr "Seleccione los componentes salariales cuyo total se utilizará del recibo de nómina para calcular la tarifa horaria de horas extras."
+
+msgid "Submit Overtime Slips"
+msgstr "Validar hojas de horas extras"
+
+msgid "Total Overtime Duration"
+msgstr "Duración total de horas extras"
+
+# --- Lead = cliente potencial (Prospect ya es «prospecto» en ERPNext) ---
+msgid "Active Leads"
+msgstr "Clientes potenciales activos"
+
+msgid "All Lead (Open)"
+msgstr "Todos los clientes potenciales (abiertos)"
+
+msgid "Create Lead"
+msgstr "Crear cliente potencial"
+
+msgid "Create Leads"
+msgstr "Crear clientes potenciales"
+
+msgid "Customer / Lead Address"
+msgstr "Dirección del cliente / cliente potencial"
+
+msgid "Existing Gravatar URLs may still be stored on User, Contact, and Lead records. Do you want to delete these URLs now?"
+msgstr "Puede que aún haya URLs de Gravatar en registros de Usuario, Contacto y Cliente potencial. ¿Quieres eliminarlas ahora?"
+
+msgid "Incoming Leads"
+msgstr "Clientes potenciales entrantes"
+
+msgid "Lead"
+msgstr "Cliente potencial"
+
+msgid "Lead Count"
+msgstr "Cantidad de clientes potenciales"
+
+msgid "Lead Details"
+msgstr "Detalle del cliente potencial"
+
+msgid "Lead Name"
+msgstr "Nombre del cliente potencial"
+
+msgid "Lead Owner"
+msgstr "propietario del cliente potencial"
+
+msgid "Lead Owner Efficiency"
+msgstr "Eficiencia del propietario del cliente potencial"
+
+msgid "Lead Pipeline"
+msgstr "Embudo de clientes potenciales"
+
+msgid "Lead Source"
+msgstr "Origen del cliente potencial"
+
+msgid "Lead Type"
+msgstr "Tipo de cliente potencial"
+
+msgid "Leads help you get business, add all your contacts and more as your leads"
+msgstr "Los clientes potenciales ayudan a obtener negocios, agrega todos tus contactos y más como clientes potenciales"
+
+msgid "Minimum Lead Age (Days)"
+msgstr "Antigüedad mínima del cliente potencial (días)"
+
+msgid "Update the modified timestamp on new communications received in Lead & Opportunity."
+msgstr "Actualizar la marca de tiempo modificada en comunicaciones nuevas recibidas en cliente potencial y oportunidad."
+
+msgid "View Leads"
+msgstr "Ver clientes potenciales"
+
+# --- Sales Person = vendedor ---
+msgid "New Sales Person Name"
+msgstr "Nombre del nuevo vendedor"
+
+msgid "Sales Person"
+msgstr "Vendedor"
+
+msgid "Sales Person Commission Summary"
+msgstr "Resumen de la Comisión de Vendedores"
+
+msgid "Setting Events to {0}, since the Employee attached to the below Sales Persons does not have a User ID{1}"
+msgstr "Ajustar Eventos a {0}, ya que el Empleado adjunto a los vendedores siguientes no tiene un ID de Usuario{1}."
+
+# --- Employee Onboarding = inducción ---
+msgid "Applicable in the case of Employee Onboarding"
+msgstr "Aplicable en el caso de la inducción del empleado"
+
+msgid "Employee Onboarding"
+msgstr "Inducción del empleado"
+
+msgid "Employee Onboarding Template"
+msgstr "Plantilla de inducción del empleado"
+
+msgid "Employee Onboarding: {0} already exists for Job Applicant: {1}"
+msgstr "Inducción del empleado: {0} ya existe para el candidato: {1}"
+
+msgid "Employee Onboarding: {0} already exists for Job Offer: {1}"
+msgstr "Ya existe la inducción del empleado {0} para la oferta de trabajo {1}"
+
+msgid "Onboarding Activities"
+msgstr "Actividades de inducción"
+
+msgid "The tasks to finish when someone joins, reused for every new hire. See [Employee Onboarding](https://docs.frappe.io/hr/employee-onboarding)."
+msgstr "Las tareas a completar cuando alguien ingresa, reutilizables para cada nuevo empleado. Vea [Inducción del empleado](https://docs.frappe.io/hr/employee-onboarding)."
+
+msgid "Tracks the joining tasks for one new employee. Submit it once they are done. See [Employee Onboarding](https://docs.frappe.io/hr/employee-onboarding)."
+msgstr "Lleva las tareas de ingreso de un nuevo empleado. Valídela cuando estén hechas. Vea [Inducción del empleado](https://docs.frappe.io/hr/employee-onboarding)."
+
+# --- Términos sueltos ---
+msgid "Appraisal"
+msgstr "Evaluación de desempeño"
+
+msgid "Company Email"
+msgstr "Correo de la empresa"
+
+msgid "Employee Checkin"
+msgstr "Ponche del empleado"
+
+msgid "Job Opening"
+msgstr "Vacante"
+
+msgid "UOM"
+msgstr "Unidad de medida"

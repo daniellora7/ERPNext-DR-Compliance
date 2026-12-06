@@ -15,9 +15,12 @@ del sitio comparten las rutas: se distinguen por el RNC del comprador o del emis
 
 import json
 import secrets
+import time
+from functools import wraps
 
 import frappe
 from frappe import _
+from frappe.rate_limiter import rate_limit
 from frappe.utils import add_to_date, now_datetime
 from frappe.website.page_renderers.base_renderer import BaseRenderer
 from lxml import etree
@@ -75,7 +78,12 @@ def validar_certificado() -> Response:
 		valor = (firma.leer(xml).findtext("valor") or "").strip()
 	except etree.XMLSyntaxError:
 		valor = ""
-	if not valor or not frappe.cache.get_value(_clave("semilla", valor)) or not firma.verificar(xml):
+	if (
+		not valor
+		or not frappe.cache.get_value(_clave("semilla", valor))
+		or not firma.verificar(xml)
+		or not recepcion.certificado_aceptable(xml)
+	):
 		return _json({"mensaje": _("Semilla vencida, desconocida o mal firmada")}, 401)
 	frappe.cache.delete_value(_clave("semilla", valor))
 
@@ -129,11 +137,49 @@ def recibir_aprobacion() -> Response:
 	return _json({"mensaje": _("Aprobación comercial recibida")})
 
 
+def _limitado(servicio, limite: int):
+	"""Límite de peticiones por IP y minuto (rate_limit de Frappe, en Redis): las rutas son públicas."""
+	return rate_limit(limit=limite, seconds=60, endpoint=f"erpnext_rd.ecf.receptor.{servicio.__name__}")(
+		servicio
+	)
+
+
+# Peticiones por minuto de todas las IP juntas a cada ruta sin token (semilla y validación del certificado).
+TOPE_TOTAL_AUTENTICACION = 300
+
+
+def _minuto() -> int:
+	return int(time.time()) // 60
+
+
+def _con_tope_total(servicio):
+	"""Tope de peticiones por minuto sin importar la IP. Frappe toma la IP del primer valor de
+	X-Forwarded-For, que el cliente controla detrás del nginx de frappe_docker: rotándolo, el límite por
+	IP no detiene a nadie, y cada validación del certificado cuesta CPU (firma y cadena X.509)."""
+
+	@wraps(servicio)
+	def envoltura():
+		if not frappe.request:
+			return servicio()
+		clave = frappe.cache.make_key(f"erpnext_rd:receptor:total:{servicio.__name__}:{_minuto()}")
+		frappe.cache.set(clave, 0, ex=120, nx=True)  # nosemgrep: frappe-cache-breaks-multitenancy
+		if frappe.cache.incrby(clave, 1) > TOPE_TOTAL_AUTENTICACION:
+			frappe.throw(_("Demasiadas peticiones; intente en un minuto"), frappe.RateLimitExceededError)
+		return servicio()
+
+	return envoltura
+
+
+# Peticiones por IP y minuto. Un proveedor grande puede entregar muchos e-CF seguidos con un solo token.
+# El límite por IP va primero: una IP bloqueada no gasta el tope total.
 RUTAS = {
-	"fe/autenticacion/api/semilla": ("GET", semilla),
-	"fe/autenticacion/api/validacioncertificado": ("POST", validar_certificado),
-	"fe/recepcion/api/ecf": ("POST", recibir_ecf),
-	"fe/aprobacioncomercial/api/ecf": ("POST", recibir_aprobacion),
+	"fe/autenticacion/api/semilla": ("GET", _limitado(_con_tope_total(semilla), 30)),
+	"fe/autenticacion/api/validacioncertificado": (
+		"POST",
+		_limitado(_con_tope_total(validar_certificado), 30),
+	),
+	"fe/recepcion/api/ecf": ("POST", _limitado(recibir_ecf, 300)),
+	"fe/aprobacioncomercial/api/ecf": ("POST", _limitado(recibir_aprobacion, 300)),
 }
 
 
@@ -153,6 +199,9 @@ class ReceptorECF(BaseRenderer):
 			return servicio()
 		except recepcion.ErrorRecepcion as error:
 			return _json({"mensaje": str(error)}, 400)
+		except frappe.RateLimitExceededError:
+			frappe.clear_messages()
+			return _json({"mensaje": _("Demasiadas peticiones; intente en un minuto")}, 429)
 		except Exception:
 			frappe.db.rollback()
 			frappe.log_error(_("Servicio del receptor e-CF: {0}").format(self.path))

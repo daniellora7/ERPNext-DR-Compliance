@@ -37,6 +37,16 @@ export function formatoMoneda(valor) {
 	return moneda.format(Number(valor) || 0)
 }
 
+// Montos en otra moneda (procesos del Estado en US$, por ejemplo)
+export function formatoMonedaDe(valor, codigo) {
+	if (!codigo || codigo === "DOP") return formatoMoneda(valor)
+	try {
+		return new Intl.NumberFormat("es-DO", { style: "currency", currency: codigo }).format(Number(valor) || 0)
+	} catch {
+		return `${codigo} ${formatoNumero(valor)}`
+	}
+}
+
 export function formatoNumero(valor) {
 	return new Intl.NumberFormat("es-DO").format(Number(valor) || 0)
 }
@@ -51,6 +61,23 @@ export function aFecha(valor) {
 export function formatoFecha(valor) {
 	const f = aFecha(valor)
 	return f ? fecha.format(f) : "—"
+}
+
+// Fecha y hora del servidor ("AAAA-MM-DD HH:MM:SS", hora del sitio): se muestran tal cual llegan
+const fechaHora = new Intl.DateTimeFormat("es-DO", {
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+	hour: "numeric",
+	minute: "2-digit",
+})
+
+export function formatoFechaHora(valor) {
+	if (!valor) return "—"
+	const [d, t = "00:00:00"] = String(valor).split(" ")
+	const [a, m, dia] = d.split("-").map(Number)
+	const [hh, mm] = t.split(":").map(Number)
+	return fechaHora.format(new Date(a, m - 1, dia, hh, mm))
 }
 
 export function diasHasta(valor) {

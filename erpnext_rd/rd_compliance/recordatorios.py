@@ -15,8 +15,10 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, add_months, cint, formatdate, get_url, getdate, today
 
+from erpnext_rd.dgii_fiscal import isc, regimenes
 from erpnext_rd.dgii_fiscal.ncf import PAIS
-from erpnext_rd.dgii_reportes import anticipos, declaraciones, ir2
+from erpnext_rd.dgii_reportes import anticipos, declaraciones, ir1, ir2, rzf
+from erpnext_rd.licitaciones import proveedor as proveedor_estado
 from erpnext_rd.nomina_rd import feriados, hrms_instalado
 from erpnext_rd.rd_compliance import panel, perfil
 
@@ -84,6 +86,17 @@ def obligaciones(company: str, anio: int, mes: int) -> list[dict]:
 			"vence": feriados.dia_habil(declaraciones.vencimiento(anio, mes, declaraciones.DIA_VENCE_IT1)),
 		},
 	]
+	if isc.categorias_de(company):
+		lista.append(
+			{
+				"obligacion": _("Declaración del ISC de {0}").format(periodo),
+				"vence": feriados.dia_habil(declaraciones.vencimiento(anio, mes, isc.DIA_VENCE)),
+			}
+		)
+	if o := rzf.obligacion(company, anio, mes):
+		lista.append(o)
+	if o := ir1.obligacion(company, anio, mes):
+		lista.append(o)
 	if a := anticipos.anticipo(company, anio, mes):
 		lista.append({"obligacion": _("Anticipo del ISR de {0}").format(periodo), "vence": a.vence})
 	if perfil.declara_ir2(company) and (cierre := ir2.cierre_fiscal(company, anio, mes)):
@@ -93,6 +106,17 @@ def obligaciones(company: str, anio: int, mes: int) -> list[dict]:
 					formatdate(cierre, "dd/MM/yyyy")
 				),
 				"vence": feriados.dia_habil(ir2.fecha_limite(cierre)),
+			}
+		)
+	if cint(perfil.perfil(company).partes_relacionadas) and (cierre := ir2.cierre_fiscal(company, anio, mes)):
+		from erpnext_rd.dgii_reportes import dior
+
+		lista.append(
+			{
+				"obligacion": _(
+					"DIOR (operaciones con partes relacionadas) del ejercicio cerrado el {0}"
+				).format(formatdate(cierre, "dd/MM/yyyy")),
+				"vence": feriados.dia_habil(dior.fecha_limite(cierre)),
 			}
 		)
 	if _con_nomina(company, anio, mes):
@@ -126,9 +150,9 @@ def pendientes(company: str, hoy: date, dias: int) -> list[dict]:
 	"""Obligaciones que vencen en `dias` días o el mismo día, con los días que faltan."""
 	vistos = set()
 	resultado = []
-	# Vencen después del período: se miran los cinco últimos (el IR-13 de diciembre vence en marzo y el
-	# IR-2, 120 días después del cierre)
-	for atras in range(1, 6):
+	# Vencen después del período: se miran los siete últimos (el IR-13 de diciembre vence en marzo, el
+	# IR-2 120 días después del cierre y la DIOR 180)
+	for atras in range(1, 8):
 		inicio = add_months(date(hoy.year, hoy.month, 1), -atras)
 		for o in obligaciones(company, inicio.year, inicio.month):
 			faltan = (getdate(o["vence"]) - hoy).days
@@ -140,6 +164,17 @@ def pendientes(company: str, hoy: date, dias: int) -> list[dict]:
 		faltan = (getdate(o["vence"]) - hoy).days
 		if faltan in (dias, 0) and o["obligacion"] not in vistos:
 			vistos.add(o["obligacion"])
+			resultado.append(o | {"faltan": faltan})
+	# Hidrocarburos (HID-01): cada jueves, para quien importa o refina combustibles
+	if o := isc.declaracion_hidrocarburos(company, hoy):
+		o["vence"] = feriados.dia_habil(o["vence"])
+		faltan = (o["vence"] - hoy).days
+		if faltan in (dias, 0):
+			resultado.append(o | {"faltan": faltan})
+	# Certificaciones del perfil de proveedor del Estado (licitaciones)
+	for o in proveedor_estado.vencimientos(company):
+		faltan = (o["vence"] - hoy).days
+		if faltan in (dias, 0):
 			resultado.append(o | {"faltan": faltan})
 	return sorted(resultado, key=lambda o: o["vence"])
 
@@ -171,7 +206,7 @@ def destinatarios() -> list[str]:
 	)
 
 
-def mensaje(company: str, avisos: list[dict], secuencias: list[dict]) -> str:
+def mensaje(company: str, avisos: list[dict], secuencias: list[dict], carnets: list | None = None) -> str:
 	"""Correo en HTML simple, sin colores: se lee igual en cualquier cliente de correo."""
 	partes = [f"<p>{_('Recordatorio de cumplimiento de {0}.').format(frappe.bold(company))}</p>"]
 	if avisos:
@@ -200,6 +235,25 @@ def mensaje(company: str, avisos: list[dict], secuencias: list[dict]) -> str:
 			for s in secuencias
 		)
 		partes.append(f"<p>{_('Secuencias NCF que requieren atención:')}</p><ul>{items}</ul>")
+	if carnets:
+		items = "".join(
+			"<li>{} ({}): {}</li>".format(
+				c.customer_name or c.name,
+				c.rd_carnet_regimen or _("sin número"),
+				_("venció el {0}").format(formatdate(c.rd_carnet_vence))
+				if getdate(c.rd_carnet_vence) < getdate(today())
+				else _("vence el {0}").format(formatdate(c.rd_carnet_vence)),
+			)
+			for c in carnets
+		)
+		partes.append(
+			"<p>{}</p><ul>{}</ul>".format(
+				_(
+					"Carnets de regímenes especiales de clientes por vencer (sin carnet vigente no se les factura sin ITBIS):"
+				),
+				items,
+			)
+		)
 	partes.append(
 		"<p><a href='{}'>{}</a></p>".format(
 			get_url("/desk/rd-compliance/panel-cumplimiento"), _("Abrir el panel de cumplimiento")
@@ -222,13 +276,15 @@ def enviar_recordatorios(hoy: date | None = None) -> int:
 	enviados = 0
 	for company in empresas_rd():
 		avisos = pendientes(company, hoy, dias)
-		secuencias = secuencias_con_aviso(company) if (avisos or hoy.weekday() == 0) else []
-		if not (avisos or secuencias):
+		semanal = avisos or hoy.weekday() == 0
+		secuencias = secuencias_con_aviso(company) if semanal else []
+		carnets = regimenes.carnets_por_vencer(company, hoy) if semanal else []
+		if not (avisos or secuencias or carnets):
 			continue
 		frappe.sendmail(
 			recipients=correos,
 			subject=_("RD Compliance: vencimientos de {0}").format(company),
-			message=mensaje(company, avisos, secuencias),
+			message=mensaje(company, avisos, secuencias, carnets),
 			reference_doctype="Company",
 			reference_name=company,
 		)
@@ -247,8 +303,9 @@ def vista_previa() -> str:
 	for company in empresas_rd():
 		avisos = pendientes(company, hoy, dias)
 		secuencias = secuencias_con_aviso(company)
-		if avisos or secuencias:
-			partes.append(mensaje(company, avisos, secuencias))
+		carnets = regimenes.carnets_por_vencer(company, hoy)
+		if avisos or secuencias or carnets:
+			partes.append(mensaje(company, avisos, secuencias, carnets))
 	proximos = [
 		o
 		for company in empresas_rd()

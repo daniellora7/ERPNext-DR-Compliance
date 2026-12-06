@@ -1,10 +1,13 @@
 """Reportes DGII 606 / 607 / 608 / 609 con facturas reales en una empresa de prueba (rollback)."""
 
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import getdate, nowdate
 
 from erpnext_rd.dgii_reportes import datos, declaraciones, formatos
+from erpnext_rd.tests.utils import config_temporal
 
 EMPRESA = "_Test Reportes RD"
 ABBR = "TRRD"
@@ -45,7 +48,7 @@ class TestReportesDGII(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		frappe.db.set_single_value("Configuracion DGII", "aplicar_catalogo_cuentas", 1)
+		config_temporal(cls, "Configuracion DGII", "aplicar_catalogo_cuentas", 1)
 		frappe.get_doc(
 			{
 				"doctype": "Company",
@@ -400,6 +403,28 @@ class TestReportesDGII(IntegrationTestCase):
 		self.assertAlmostEqual(fila["venta_credito"], 0)
 		self.assertTrue(fila["_en_txt"])
 
+	def test_pagos_por_lote_igual_que_uno_por_uno(self):
+		hasta = getdate("2026-09-30")
+		casos = {
+			"Sales Invoice": [self.venta.name, self.consumo.name],
+			"Purchase Invoice": [self.compra.name, self.exterior.name],
+		}
+		lotes = {}
+		for doctype, nombres in casos.items():
+			lotes[doctype] = datos.pagos_por_lote(doctype, nombres, hasta)
+			for nombre in nombres:
+				self.assertEqual(lotes[doctype][nombre], datos.pagos(doctype, nombre, hasta), nombre)
+
+		venta = lotes["Sales Invoice"][self.venta.name]
+		self.assertAlmostEqual(venta.retenciones.itbis, 540)
+		self.assertEqual(venta.retenciones.fecha, getdate("2026-09-25"))
+		self.assertEqual([p.comprobante for p in venta.lista], [self.cobro.name])
+		compra = lotes["Purchase Invoice"]
+		self.assertEqual(compra[self.compra.name].fecha_saldo, getdate("2026-09-20"))
+		self.assertIsNone(compra[self.exterior.name].fecha_saldo)
+		self.assertEqual(compra[self.exterior.name].lista, [])
+		self.assertEqual(datos.pagos_por_lote("Sales Invoice", [], hasta), {})
+
 	def test_607_consumo_menor_al_umbral_va_al_resumen(self):
 		filas = datos.datos_607(EMPRESA, *SEPTIEMBRE)
 		fila = next(f for f in filas if f["_documento"] == self.consumo.name)
@@ -470,6 +495,47 @@ class TestReportesDGII(IntegrationTestCase):
 	def test_txt_sin_registros(self):
 		with self.assertRaises(frappe.ValidationError):
 			formatos.generar_txt("608", EMPRESA, 2026, 1)
+
+	def test_preparar_txt_en_linea(self):
+		resultado = formatos.preparar_txt("606", EMPRESA, *SEPTIEMBRE)
+		nombre, contenido = formatos.generar_txt("606", EMPRESA, *SEPTIEMBRE)
+		self.assertEqual(resultado, {"en_cola": False, "nombre": nombre, "contenido": contenido})
+		self.assertEqual(formatos.facturas_del_periodo("608", EMPRESA, *SEPTIEMBRE), 0)
+
+	def test_txt_de_periodo_grande_va_a_la_cola(self):
+		with (
+			patch.object(formatos, "FACTURAS_EN_LINEA", 0),
+			patch("erpnext_rd.dgii_reportes.formatos.frappe.enqueue") as enqueue,
+		):
+			self.assertEqual(formatos.preparar_txt("607", EMPRESA, *SEPTIEMBRE), {"en_cola": True})
+		args = enqueue.call_args.kwargs
+		self.assertEqual(args["queue"], "long")
+		self.assertTrue(args["deduplicate"])
+		self.assertEqual((args["formato"], args["anio"], args["mes"]), ("607", *SEPTIEMBRE))
+
+		nombre, contenido = formatos.generar_txt("607", EMPRESA, *SEPTIEMBRE)
+		for _vez in range(2):  # la segunda reemplaza el archivo, no lo duplica
+			formatos.generar_txt_en_cola("607", EMPRESA, *SEPTIEMBRE, usuario="Administrator")
+		archivos = formatos.archivos_txt(EMPRESA, nombre)
+		self.assertEqual(len(archivos), 1)
+		archivo = frappe.get_doc("File", archivos[0])
+		self.addCleanup(frappe.delete_doc, "File", archivo.name, ignore_permissions=True)
+		self.assertTrue(archivo.is_private)
+		guardado = archivo.get_content()
+		self.assertEqual(guardado.decode() if isinstance(guardado, bytes) else guardado, contenido)
+		self.assertTrue(
+			frappe.db.exists(
+				"Notification Log",
+				{"for_user": "Administrator", "document_type": "File", "document_name": archivo.name},
+			)
+		)
+
+		formatos.generar_txt_en_cola("608", EMPRESA, 2026, 1, usuario="Administrator")
+		self.assertTrue(
+			frappe.db.exists(
+				"Notification Log", {"for_user": "Administrator", "subject": "No se generó el TXT del 608"}
+			)
+		)
 
 	def test_empresa_de_otro_pais(self):
 		with self.assertRaises(frappe.ValidationError):
@@ -704,6 +770,71 @@ class TestReportesDGII(IntegrationTestCase):
 		base.save()
 		self.assertIsNone(anticipos.anticipo(EMPRESA, 2026, 9))
 
+	def test_anticipos_ley_30_26(self):
+		"""Art. 314 según la Ley 30-26 (art. 23): pequeñas en tres cuotas, microempresas exentas."""
+		from erpnext_rd.dgii_reportes import anticipos
+		from erpnext_rd.rd_compliance import perfil
+
+		frappe.db.savepoint("anticipos_30_26")
+		try:
+			self.assertEqual(anticipos.leer_cuotas("6:50, 9:30, 12:20"), {6: 50, 9: 30, 12: 20})
+			self.assertRaises(frappe.ValidationError, anticipos.leer_cuotas, "6:50, 9:30")
+			self.assertRaises(frappe.ValidationError, anticipos.leer_cuotas, "13:100")
+
+			def base(ejercicio):
+				return frappe.get_doc(
+					{
+						"doctype": "Base Anticipo ISR",
+						"company": EMPRESA,
+						"ejercicio": ejercicio,
+						"ingresos_brutos": 5_000_000,
+						"impuesto_liquidado": 100_000,
+					}
+				).insert()
+
+			frappe.db.delete("Base Anticipo ISR", {"company": EMPRESA})
+			perfil.guardar(EMPRESA, {"tamano": perfil.PEQUENA})
+			frappe.clear_document_cache(perfil.DOCTYPE, EMPRESA)
+			# Antes de la ley sigue mensual; desde la base de 2026, tres cuotas
+			self.assertEqual(base(2025).regimen, anticipos.MENSUAL)
+			b = base(2026)
+			self.assertEqual((b.regimen, b.cuota_mensual), (anticipos.TRES_CUOTAS, 100_000))
+			cuotas = {m: anticipos.anticipo(EMPRESA, 2027, m) for m in range(1, 13)}
+			self.assertEqual(
+				{m: (a.cuota, str(a.vence)) for m, a in cuotas.items() if a and a.base == b.name},
+				{6: (50_000, "2027-06-30"), 9: (30_000, "2027-09-30"), 12: (20_000, "2027-12-31")},
+			)
+			# Enero a abril de 2027 siguen con la base mensual de 2025
+			self.assertEqual(cuotas[1].base, frappe.db.get_value("Base Anticipo ISR", {"ejercicio": 2025}))
+			self.assertIsNone(cuotas[7])
+			self.assertRaises(
+				frappe.ValidationError,
+				frappe.get_doc(
+					{
+						"doctype": "Base Anticipo ISR",
+						"company": EMPRESA,
+						"ejercicio": 2024,
+						"regimen": anticipos.TRES_CUOTAS,
+						"impuesto_liquidado": 1,
+					}
+				).insert,
+			)
+
+			frappe.db.delete("Base Anticipo ISR", {"company": EMPRESA, "ejercicio": 2026})
+			perfil.guardar(EMPRESA, {"tamano": perfil.MICRO})
+			frappe.clear_document_cache(perfil.DOCTYPE, EMPRESA)
+			b = base(2026)
+			self.assertEqual((b.regimen, b.cuota_mensual), (anticipos.EXENTO, 0))
+			self.assertIn("Microempresa", b.motivo_exencion)
+			self.assertIsNone(anticipos.anticipo(EMPRESA, 2027, 6))
+			# Persona física con negocio: tres cuotas aunque no sea pequeña
+			perfil.guardar(EMPRESA, {"tamano": perfil.MEDIANA, "tipo_contribuyente": perfil.FISICA})
+			frappe.clear_document_cache(perfil.DOCTYPE, EMPRESA)
+			self.assertEqual(anticipos.regimen_por_perfil(EMPRESA, 2026)[0], anticipos.TRES_CUOTAS)
+		finally:
+			frappe.db.rollback(save_point="anticipos_30_26")
+			frappe.clear_document_cache(perfil.DOCTYPE, EMPRESA)
+
 	# ------------------------------------------------------------------ NCF del proveedor en la DGII
 
 	def test_verificacion_ncf_proveedor(self):
@@ -752,8 +883,7 @@ class TestReportesDGII(IntegrationTestCase):
 			fila = datos._fila_606(pi, getdate("2026-11-01"), getdate("2026-11-30"))
 			self.assertIn("NCF no válido en la DGII", fila["_avisos"])
 
-			frappe.db.set_single_value("Configuracion DGII", "bloquear_ncf_invalido", 1)
-			self.addCleanup(frappe.db.set_single_value, "Configuracion DGII", "bloquear_ncf_invalido", 0)
+			config_temporal(self, "Configuracion DGII", "bloquear_ncf_invalido", 1)
 			with self.assertRaisesRegex(frappe.ValidationError, "B0100000902"):
 				pi.submit()
 

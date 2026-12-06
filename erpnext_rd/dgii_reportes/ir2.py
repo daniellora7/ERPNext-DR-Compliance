@@ -60,6 +60,7 @@ GASTOS_SIN_COMPROBANTE = "1.13 Gastos sin comprobantes con valor fiscal"
 DEFICIENCIA_DEPRECIACION = "2.1 Deficiencia en depreciación"
 AJUSTE_INVENTARIO = "2.2 Ajustes de inventario (D-2)"
 OTROS_POSITIVOS = "1.17 Otros ajustes positivos"
+AJUSTE_PRECIOS_TRANSFERENCIA = "1.9 Ajustes de precios de transferencia"
 CONCEPTOS_POSITIVOS = (
 	"1.1 Impuestos no deducibles",
 	EXCESO_DEPRECIACION,
@@ -69,7 +70,7 @@ CONCEPTOS_POSITIVOS = (
 	"1.6 Pérdida de capital no compensable",
 	"1.7 Diferencia cambiaria",
 	"1.8 Ajustes positivos por reembolsos",
-	"1.9 Ajustes de precios de transferencia",
+	AJUSTE_PRECIOS_TRANSFERENCIA,
 	"1.10 Gastos de intereses no deducibles",
 	"1.11 Otros gastos no admitidos (art. 288)",
 	"1.12 Ajustes de inventarios",
@@ -103,6 +104,7 @@ TASAS_POR_DEFECTO = {
 	"depreciacion_arrendamiento_3": 30,
 	"tasa_isr_juridicas": 27,
 	"limite_reparaciones_categoria_1": 10,
+	"tasa_impuesto_activos": 1,
 }
 CUENTAS = (
 	(CATEGORIA_2, PROPIO),
@@ -134,6 +136,15 @@ FORMATO = {
 
 # El IR-2 se presenta y se paga dentro de los 120 días siguientes al cierre (art. 328 y su reglamento)
 DIAS_PRESENTACION = 120
+
+# Incentivos del perfil tributario con casilla propia en la liquidación (instructivo IR-2, marzo 2026).
+# Los montos los aprueba la DGII (o Proindustria): la app avisa si el perfil tiene el incentivo y la
+# casilla está vacía, pero no los calcula.
+CASILLAS_INCENTIVO = {
+	"Proindustria (Ley 392-07)": (("deduccion_inversion",), "10"),
+	"Energías renovables (Ley 57-07)": (("credito_energia_renovable",), "16"),
+	"Cine (Ley 108-10)": (("credito_inversion_cine", "credito_fiscal_cine"), "15 o 20"),
+}
 
 
 # ---------------------------------------------------------------------- configuración
@@ -256,18 +267,80 @@ def distribuir_ajuste(patrimonio: float, valores: list[tuple[str, float]], facto
 
 
 def liquidar(
-	beneficio: float, positivos: float, negativos: float, perdidas: float, tasa_isr: float, creditos: float
+	beneficio: float,
+	positivos: float,
+	negativos: float,
+	perdidas: float,
+	tasa_isr: float,
+	creditos: float,
+	exencion: float = 0,
+	dividendos: float = 0,
+	deduccion_inversion: float = 0,
 ) -> frappe._dict:
-	renta_antes = flt(flt(beneficio) + flt(positivos) - flt(negativos), 2)
-	renta = flt(max(renta_antes - flt(perdidas), 0), 2)
+	"""Liquidación del IR-2 (instructivo de marzo de 2026, casillas 1 a 24):
+	7 = 1 + 2 - 3 (exención por incentivos) - 4 (dividendos) - 5; 9 = 7 - 8 (pérdidas);
+	11 = 9 - 10 (deducción por inversión, Ley 392-07); 12 = 11 x tasa; 23/24 = 12 - créditos (13 a 22)."""
+	renta_antes = flt(flt(beneficio) + flt(positivos) - flt(exencion) - flt(dividendos) - flt(negativos), 2)
+	antes_deduccion = flt(max(renta_antes - flt(perdidas), 0), 2)
+	renta = flt(max(antes_deduccion - flt(deduccion_inversion), 0), 2)
 	impuesto = flt(renta * flt(tasa_isr) / 100, 2)
 	diferencia = flt(impuesto - flt(creditos), 2)
 	return frappe._dict(
 		renta_antes_perdidas=renta_antes,
+		renta_antes_deduccion=antes_deduccion,
 		renta_neta_imponible=renta,
 		impuesto_liquidado=impuesto,
 		diferencia_pagar=max(diferencia, 0),
 		saldo_favor=max(-diferencia, 0),
+	)
+
+
+def liquidar_activos(
+	total: float,
+	exentos: float,
+	depreciacion_exentos: float,
+	tasa: float,
+	isr_liquidado: float,
+	pagos: float = 0,
+) -> frappe._dict:
+	"""Impuesto sobre los activos (formulario IR-2-c2 de la DGII; Código Tributario arts. 402 a 407):
+	32 = 1 - 6 + 7; 33 = 32 x tasa; 35 = 33 - 34 (ISR liquidado, crédito del art. 407), sin bajar de 0;
+	38 = 35 - 36 - 37, que se paga en dos cuotas iguales (arts. 405 y 407, párrafo II)."""
+	imponibles = flt(max(flt(total) - flt(exentos) + flt(depreciacion_exentos), 0), 2)
+	impuesto = flt(imponibles * flt(tasa) / 100, 2)
+	diferencia = max(flt(impuesto - flt(isr_liquidado), 2), 0)
+	pagar = max(flt(diferencia - flt(pagos), 2), 0)
+	return frappe._dict(
+		activos_imponibles=imponibles,
+		impuesto_activos=impuesto,
+		credito_isr_activos=flt(isr_liquidado, 2),
+		activos_pagar=pagar,
+		activos_cuota=flt(pagar / 2, 2),
+	)
+
+
+def base_activos(company: str, desde, hasta, sector: str) -> frappe._dict:
+	"""Casillas 1, 6 y 7 del IR-2-c2 desde el anexo A-1 al cierre (`estados_ir2.calcular`).
+
+	- General (manufactura, comercio, servicios, hoteles; también seguros): total de activos (casilla 6
+	  del A-1, neto de depreciación y provisiones) menos los exentos del art. 402 (2.2 edificaciones
+	  agropecuarias, 2.6 terrenos rurales, 3.2 acciones, 4.2 impuesto diferido o anticipado) más la
+	  depreciación de las edificaciones agropecuarias (5.2), que ya se había restado del total.
+	- Financiero o eléctrico (art. 403): activos fijos netos de depreciación (2.1, 2.3, 2.4 y 2.5 menos
+	  5.1, 5.3 y 5.4, como las instituciones eléctricas del formulario)."""
+	from erpnext_rd.dgii_reportes import estados_ir2
+	from erpnext_rd.rd_compliance import perfil
+
+	a1 = estados_ir2.calcular(company, desde, hasta)
+	casilla = a1.a1.get
+	if sector == perfil.ACTIVOS_FIJOS_NETOS:
+		fijos = sum(flt(casilla(c, 0)) for c in ("2.1", "2.3", "2.4", "2.5"))
+		depreciacion = sum(flt(casilla(c, 0)) for c in ("5.1", "5.3", "5.4"))
+		return frappe._dict(total=flt(fijos - depreciacion, 2), exentos=0, depreciacion_exentos=0)
+	return frappe._dict(
+		total=flt(a1.totales_a1["6"], 2),
+		exentos=flt(sum(flt(casilla(c, 0)) for c in ("2.2", "2.6", "3.2", "4.2")), 2),
+		depreciacion_exentos=flt(casilla("5.2", 0), 2),
 	)
 
 

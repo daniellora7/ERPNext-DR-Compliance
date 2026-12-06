@@ -9,11 +9,13 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import flt
 
-from erpnext_rd.captura_compras import convertir
+from erpnext_rd.captura_compras import convertir, correo
+from erpnext_rd.captura_compras import panel as panel_compras
 from erpnext_rd.dgii_fiscal.validaciones import es_rnc_valido
 from erpnext_rd.ecf import esquemas, firma, recepcion
 from erpnext_rd.tests.test_ecf import certificado_de_prueba, datos_e31
 from erpnext_rd.tests.test_ecf_intercambio import dgii
+from erpnext_rd.tests.utils import config_temporal
 
 EMPRESA = "_Test Captura RD"
 RNC_EMPRESA = "130000018"
@@ -68,7 +70,7 @@ class BaseCaptura(IntegrationTestCase):
 				}
 			).insert()
 		cls.llave, cls.cert = firma.cargar_certificado(certificado_de_prueba(), "prueba")
-		frappe.db.set_single_value("Configuracion DGII", "ambiente_ecf", "TesteCF")
+		config_temporal(cls, "Configuracion DGII", "ambiente_ecf", "TesteCF")
 
 		cls.proveedor = frappe.db.get_value("Supplier", {"tax_id": RNC_PROVEEDOR}) or (
 			frappe.get_doc(
@@ -325,7 +327,162 @@ class TestCapturaCompras(BaseCaptura):
 		# El mismo e-CF otra vez es un duplicado
 		self.assertRaises(frappe.ValidationError, recepcion.cargar_xml, archivo.file_url)
 
+	def test_carga_manual_solo_lee_el_archivo_recien_subido(self):
+		"""No lee archivos de otro usuario ni adjuntos a otro documento (podrían ser privados)."""
+		antes = frappe.db.count(recepcion.RECIBIDO)
+		xml = self.xml("E310000001013", [self.linea(1, "Envase", 2500)])
+		ajeno = frappe.get_doc(
+			{"doctype": "File", "file_name": "ajeno.xml", "content": xml, "is_private": 1}
+		).insert()
+		frappe.db.set_value("File", ajeno.name, "owner", "Guest")
+		adjunto = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": "adjunto.xml",
+				"content": xml,
+				"is_private": 1,
+				"attached_to_doctype": "Company",
+				"attached_to_name": EMPRESA,
+			}
+		).insert()
+		for archivo in (ajeno, adjunto):
+			self.assertRaises(frappe.PermissionError, recepcion.cargar_xml, archivo.file_url)
+		self.assertEqual(frappe.db.count(recepcion.RECIBIDO), antes)
+
 	def test_empresa_no_rd_no_convierte(self):
 		recibido = self.recibir(self.xml("E310000001011", [self.linea(1, "Envase", 2500)]))
 		with patch("erpnext_rd.captura_compras.convertir.es_empresa_rd", return_value=False):
 			self.assertIsNone(convertir.convertir(recibido))
+
+	def test_bloque_del_panel(self):
+		antes = panel_compras.resumen(EMPRESA) or {}
+
+		def cambio(clave):
+			return panel_compras.resumen(EMPRESA)[clave] - antes.get(clave, 0)
+
+		recibido = self.recibir(self.xml("E310000001012", [self.linea(1, "Envase", 2500, codigo=CODIGO)]))
+		self.assertEqual(cambio("sin_factura"), 1)
+		self.assertEqual(cambio("por_aprobar"), 1)
+		self.assertEqual(cambio("en_borrador"), 0)
+
+		recibido, factura = self.convertir(recibido)
+		self.assertEqual(factura.docstatus, 0)
+		self.assertEqual(cambio("sin_factura"), 0)
+		self.assertEqual(cambio("en_borrador"), 1)
+
+		# Sin conversión posible: cuenta como error y como sin factura
+		otro = self.recibir(self.xml("E310000001013", [self.linea(1, "Envase", 2500)]))
+		otro.db_set("tipo_ecf", "E46")
+		self.convertir(otro)
+		self.assertEqual(cambio("con_error"), 1)
+		self.assertEqual(cambio("sin_factura"), 1)
+
+		# Ignorado: ya no pide factura
+		convertir.ignorar(otro.name)
+		self.assertEqual(cambio("sin_factura"), 0)
+		self.assertEqual(cambio("con_error"), 0)
+
+		# Sin permiso de lectura de los e-CF recibidos, el Panel no muestra el bloque
+		with patch("frappe.has_permission", return_value=False):
+			self.assertIsNone(panel_compras.resumen(EMPRESA))
+
+	# ------------------------------------------------------------ e-CF por correo
+
+	def cuenta_correo(self) -> str:
+		nombre = "_Test Facturas RD"
+		if not frappe.db.exists("Email Account", nombre):
+			frappe.get_doc(
+				{
+					"doctype": "Email Account",
+					"email_account_name": nombre,
+					"email_id": "facturas-rd@example.com",
+					"enable_incoming": 0,
+					"enable_outgoing": 0,
+					"awaiting_password": 0,
+					"no_smtp_authentication": 1,
+				}
+			).insert(ignore_permissions=True)
+		return nombre
+
+	def correo_con(self, contenido: bytes, nombre="factura.xml", cuenta=None, recibido=True):
+		"""Correo recibido con un adjunto; devuelve el archivo y los argumentos encolados."""
+		comunicacion = frappe.get_doc(
+			{
+				"doctype": "Communication",
+				"communication_type": "Communication",
+				"communication_medium": "Email",
+				"sent_or_received": "Received" if recibido else "Sent",
+				"email_account": cuenta,
+				"subject": "Factura",
+				"content": "Adjunto la factura",
+			}
+		).insert(ignore_permissions=True)
+		with patch("frappe.enqueue") as encolar:
+			archivo = frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": nombre,
+					"content": contenido,
+					"is_private": 1,
+					"attached_to_doctype": "Communication",
+					"attached_to_name": comunicacion.name,
+				}
+			).insert(ignore_permissions=True)
+		return archivo, encolar
+
+	def comentarios(self, archivo) -> list[str]:
+		return frappe.get_all(
+			"Comment",
+			filters={
+				"reference_doctype": "Communication",
+				"reference_name": archivo.attached_to_name,
+				"comment_type": "Comment",
+			},
+			pluck="content",
+		)
+
+	def test_ecf_por_correo(self):
+		cuenta = self.cuenta_correo()
+		frappe.db.set_value(convertir.CONFIG, EMPRESA, "cuenta_correo", cuenta)
+		self.addCleanup(frappe.db.set_value, convertir.CONFIG, EMPRESA, "cuenta_correo", None)
+		xml = self.xml("E310000001014", [self.linea(1, "Envase", 2500, codigo=CODIGO)])
+
+		archivo, encolar = self.correo_con(xml, cuenta=cuenta)
+		encolar.assert_called_once()
+		self.assertEqual(encolar.call_args.kwargs["archivo"], archivo.name)
+		nombre = correo.registrar(archivo.name)
+		recibido = frappe.get_doc(recepcion.RECIBIDO, nombre)
+		self.assertEqual(recibido.company, EMPRESA)
+		self.assertEqual(recibido.origen, correo.ORIGEN)
+		self.assertEqual(recibido.comunicacion, archivo.attached_to_name)
+		self.assertEqual(recibido.estado, "Recibido")
+		self.assertFalse(recibido.acuse)
+		self.assertIn(nombre, self.comentarios(archivo)[0])
+
+		# El mismo e-CF en otro correo: duplicado, con el motivo en el correo
+		otro, _encolar = self.correo_con(xml, cuenta=cuenta)
+		self.assertIsNone(correo.registrar(otro.name))
+		self.assertIn("no se registró", self.comentarios(otro)[0])
+
+		# Un XML que no es un e-CF
+		basura, _encolar = self.correo_con(b"<Factura/>", cuenta=cuenta)
+		self.assertIsNone(correo.registrar(basura.name))
+		self.assertIn("no es un e-CF", self.comentarios(basura)[0])
+
+	def test_correo_que_no_aplica(self):
+		cuenta = self.cuenta_correo()
+		xml = self.xml("E310000001015", [self.linea(1, "Envase", 2500)])
+		# La cuenta no está en la configuración de ninguna empresa
+		archivo, _encolar = self.correo_con(xml, cuenta=cuenta)
+		self.assertIsNone(correo.registrar(archivo.name))
+		self.assertFalse(self.comentarios(archivo))
+
+		frappe.db.set_value(convertir.CONFIG, EMPRESA, "cuenta_correo", cuenta)
+		self.addCleanup(frappe.db.set_value, convertir.CONFIG, EMPRESA, "cuenta_correo", None)
+		# Correo enviado, no recibido
+		enviado, _encolar = self.correo_con(xml, cuenta=cuenta, recibido=False)
+		self.assertIsNone(correo.registrar(enviado.name))
+		# Adjuntos que no son .xml no se encolan
+		_texto, encolar = self.correo_con(b"Gracias por su compra", nombre="nota.txt", cuenta=cuenta)
+		encolar.assert_not_called()
+		self.assertFalse(frappe.db.exists(recepcion.RECIBIDO, {"company": EMPRESA, "encf": "E310000001015"}))

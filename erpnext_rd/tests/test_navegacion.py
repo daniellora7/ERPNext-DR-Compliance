@@ -23,6 +23,40 @@ class TestSidebarRDCompliance(unittest.TestCase):
 		self.assertEqual((primero["link_type"], primero["link_to"]), ("Page", "panel-cumplimiento"))
 		self.assertTrue(frappe.db.exists("Page", "panel-cumplimiento"))
 
+	def test_sin_opciones_repetidas(self):
+		"""El menú no repite pantallas: el escáner se abre desde la lista de capturas, los envíos desde el
+		monitor y la recepción de e-CF es configuración (antes «Captura de compras», casi igual a
+		«Capturas de compras»)."""
+		ruta = frappe.get_app_path(
+			"erpnext_rd", "rd_compliance", "sidebar", "rd_compliance", "rd_compliance.json"
+		)
+		with open(ruta, encoding="utf-8") as f:
+			items = json.load(f)["items"]
+		etiquetas = [i["label"] for i in items]
+		self.assertEqual(len(etiquetas), len(set(etiquetas)))
+		destinos = [(i["link_type"], i.get("link_to") or i.get("url")) for i in items if i["type"] == "Link"]
+		self.assertEqual(len(destinos), len(set(destinos)))
+		self.assertNotIn("Escanear facturas", etiquetas)
+		self.assertNotIn("Envíos e-CF", etiquetas)
+
+		configuracion = etiquetas[etiquetas.index("Configuración") + 1 :]
+		self.assertIn("Recepción de e-CF", configuracion)
+		# Las secuencias se registran pocas veces al año: van con los tipos de comprobante
+		self.assertEqual(configuracion[1:3], ["Tipos de comprobante", "Secuencias NCF"])
+		self.assertIn("Configuración de licitaciones", configuracion)
+		self.assertEqual(configuracion[-1], "Set de pruebas e-CF")
+
+	def test_secciones_cerradas_al_abrir(self):
+		"""Las secciones de los dos sidebars empiezan cerradas (keep_closed); Frappe recuerda en el
+		navegador las que el usuario abre."""
+		for modulo, carpeta in (("rd_compliance", "rd_compliance"), ("nomina_rd", "nomina_rd")):
+			ruta = frappe.get_app_path("erpnext_rd", modulo, "sidebar", carpeta, f"{carpeta}.json")
+			with open(ruta, encoding="utf-8") as f:
+				secciones = [i for i in json.load(f)["items"] if i["type"] == "Section Break"]
+			self.assertTrue(secciones, carpeta)
+			for seccion in secciones:
+				self.assertEqual((seccion["collapsible"], seccion["keep_closed"]), (1, 1), seccion["label"])
+
 	def test_nomina_abre_en_las_planillas(self):
 		"""La Nómina RD abre en las planillas de nómina, donde se corre cada quincena o mes."""
 		ruta = frappe.get_app_path("erpnext_rd", "nomina_rd", "sidebar", "nomina_rd", "nomina_rd.json")
@@ -68,13 +102,14 @@ class TestDockTraducido(unittest.TestCase):
 
 	@unittest.skipUnless(hrms_instalado(), "requiere Frappe HR")
 	def test_frappe_hr_completo_en_espanol(self):
-		"""Los textos que faltan en el catálogo de Frappe HR vienen en el es.po de la app."""
+		"""Frappe HR en español: su catálogo oficial y, lo que aún le falta, el es.po de la app."""
 		idioma = frappe.local.lang
 		try:
 			frappe.local.lang = "es"
 			for texto, esperado in (
 				("HR Setup", "Configuración de RR. HH."),
-				("Tenure", "Trayectoria"),
+				# Del catálogo oficial desde Frappe HR 16.53.2 (antes la app lo traducía «Trayectoria»)
+				("Tenure", "Antigüedad"),
 				("Recruitment", "Reclutamiento"),
 				("Salary Slip", "Recibo de nómina"),
 			):
@@ -93,6 +128,11 @@ class TestDockTraducido(unittest.TestCase):
 				("Income Tax Slab", "Escala del impuesto sobre la renta"),
 				("Leave Application", "Solicitud de permiso"),
 				("Employee Checkin", "Marcación del empleado"),
+				# El catálogo oficial dice «importe»: el glosario de la app usa «monto»
+				(
+					"<b>Base</b> amount has not been set for the following employee(s): {0}",
+					"No se ha definido el monto <b>base</b> para los siguientes empleados: {0}",
+				),
 			):
 				self.assertEqual(frappe._(texto), esperado)
 		finally:
@@ -168,5 +208,13 @@ class TestEspanolDominicano(unittest.TestCase):
 		self.assertEqual(es_do.get("Delivery Note"), "Conduce")
 		self.assertEqual(es_do.get("Tax ID"), "RNC / Cédula")
 		self.assertNotEqual(es.get("Delivery Note"), "Conduce")
+		self.assertEqual(es_do.get("Designation"), "Puesto")
+		self.assertEqual(es_do.get("Salary Slip"), "Volante de pago")
+		self.assertEqual(es_do.get("Employee Checkin"), "Ponche del empleado")
+		self.assertEqual(es_do.get("Purchase Receipt"), "Recepción de mercancía")
+		self.assertEqual(es_do.get("Lead"), "Cliente potencial")
+		# El español neutro también se corrige (Branch salía como «Especialidad»)
+		self.assertEqual(es.get("Branch"), "Sucursal")
+		self.assertEqual(es.get("Item"), "Artículo")
 		# Lo que no cambia en RD sale del español
 		self.assertEqual(es_do.get("Leave Application"), es.get("Leave Application"))

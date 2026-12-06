@@ -9,13 +9,16 @@ Localización de **República Dominicana** para ERPNext v16 y Frappe HR, libre y
 - **DGII Fiscal**: tipos de comprobante (B01–B17, E31–E47), secuencias NCF sin duplicados, NCF en ventas, compras y POS (las devoluciones toman la nota de crédito B04/E34 solas), validación de RNC y Cédula, catálogo de cuentas DGII (NIIF PYMES) con plantillas de ITBIS y retenciones, formatos de impresión fiscales editables en el constructor de Frappe, con un formato de factura por empresa.
 - **DGII Reportes**: formatos 606, 607, 608 y 609 con descarga del TXT oficial, y resúmenes de apoyo para el IT-1 (con la proporcionalidad del ITBIS) y el IR-17.
 - **ISR de la empresa**: anticipos mensuales con su vencimiento; cuadre fiscal del IR-2 (ajuste por inflación, depreciación fiscal por categoría del art. 287, ajustes del anexo G y liquidación estimada, con formato imprimible) y anexos A-1 y B-1 por casilla desde el catálogo de cuentas.
-- **Perfil tributario** de cada empresa (régimen, tamaño, cierre fiscal, impuestos especiales, incentivos y e-CF), con asistente y lista de requisitos con su estado.
-- **Compras**: consulta del NCF del proveedor en la DGII y aviso de proveedores no activos en el padrón.
+- **Perfil tributario** de cada empresa (régimen, tamaño, sector, cierre fiscal, impuestos especiales, incentivos y e-CF), con asistente y lista de requisitos con su estado.
+- **Regímenes e impuestos especiales**: impuesto selectivo al consumo (ISC) en las ventas y en el e-CF, operaciones con partes relacionadas (DIOR), zonas francas (B14, B16 y RZF-01) y reembolso del ITBIS de los exportadores, impuesto sobre los activos e incentivos en el IR-2, y cuadre del IR-1 de la persona física con negocio.
+- **Compras**: consulta del NCF del proveedor en la DGII y aviso de proveedores no activos en el padrón. Los e-CF de proveedores (recibidos por el receptor, cargados a mano o llegados a un correo de la empresa) pasan a factura de compra en borrador, y las facturas en papel se capturan con el celular.
 - **Tasa del dólar** del Banco Central cada día como tipo de cambio, **recordatorios por correo** de los vencimientos y formato **Cheque RD** con su comprobante de pago.
 - **Padrón RNC**: padrón de contribuyentes de la DGII (cada día a las 2:00 a. m. revisa si la DGII publicó uno nuevo y solo entonces lo descarga) y autocompletado de la razón social.
-- **Panel RD Compliance** (*RD Compliance → Panel de cumplimiento*, dentro del escritorio; también en `/rd-compliance`): en una pantalla, los plazos y montos del 606, 607, 608, 609, IT-1 e IR-17 del mes, las secuencias NCF por agotarse o vencer y los registros con observaciones antes de enviarlos. Hecho con [frappe-ui](https://ui.frappe.io), el mismo estilo del escritorio de Frappe v16.
+- **Panel RD Compliance** (*RD Compliance → Panel de cumplimiento*, dentro del escritorio; también en `/rd-compliance`): en una pantalla, el plazo de cada declaración del mes (registros del 606, 607, 608 y 609, total a pagar del IT-1 e ISR retenido del IR-17), las secuencias NCF por agotarse o vencer y los registros con observaciones antes de enviarlos. Hecho con [frappe-ui](https://ui.frappe.io), el mismo estilo del escritorio de Frappe v16.
 - **Feriados de RD**: una lista de feriados de ERPNext, *Feriados RD*, con los feriados dominicanos y sus traslados según la Ley 139-97 (los toma de la misma librería que usa el botón "Agregar feriados locales" de ERPNext) y el domingo como día de descanso. Se crea sola, se extiende cada año hasta el 31 de diciembre del año siguiente y queda como lista por defecto de las empresas RD que no tengan otra. Lo que edites a mano (por ejemplo, un decreto que mueva un feriado) se respeta.
-- **e-CF** (facturación electrónica directa con la DGII): XML de los diez tipos (E31 a E47) y del resumen de consumo (RFCE) según los esquemas oficiales, firma digital con el certificado .p12 de la empresa, envío y consulta del resultado, reenvío automático en contingencia y entrega al comprador. Recepción de e-CF de proveedores con acuse de recibo y aprobación o rechazo comercial, anulación de rangos de e-NCF y set de pruebas para la certificación (CerteCF). Falta la certificación ante la DGII con un certificado real.
+- **e-CF** (facturación electrónica directa con la DGII): XML de los diez tipos (E31 a E47) y del resumen de consumo (RFCE) según los esquemas oficiales, firma digital con el certificado .p12 de la empresa, envío y consulta del resultado, reenvío automático en contingencia y entrega al comprador. Recepción de e-CF de proveedores con acuse de recibo y aprobación o rechazo comercial, anulación de rangos de e-NCF y set de pruebas para la certificación (CerteCF). Contingencia según el instructivo de la DGII (serie B y e-CF de reemplazo) y **Monitor de e-CF** en el Panel. Falta la certificación ante la DGII con un certificado real.
+- **Licitaciones del Estado** (DGCP): perfil de proveedor con el RPE, procesos de compra de los rubros de la empresa y búsqueda sin perfil, alertas por correo, ofertas con sus documentos y garantías (Ley 47-25), adjudicaciones y precios de referencia.
+- **Términos de República Dominicana** (idioma *es-DO*): RNC / Cédula, conduce, puesto, volante de pago, ponche, vendedor y otros, en ERPNext y Frappe HR.
 
 ![Factura Fiscal RD de crédito fiscal (B01), editable en el constructor de formatos de Frappe](docs/capturas/factura-fiscal-rd.png)
 
@@ -27,24 +30,25 @@ Localización de **República Dominicana** para ERPNext v16 y Frappe HR, libre y
 
 Opcional: se activa sola si Frappe HR está instalado (antes o después) y se retira si se desinstala.
 
-- **Recibo de nómina**: AFP, SFS e ISR del empleado y aportes del empleador (SFS, AFP, SRL, INFOTEP), con topes de la TSS.
+- **Volante de pago**: AFP, SFS e ISR del empleado y aportes del empleador (SFS, AFP, SRL, INFOTEP), con topes de la TSS.
 - **Prestaciones**: preaviso, cesantía y regalía proporcional al salir; vacaciones por aniversario y su pago al salir.
 - **Regalía pascual de diciembre**: se calcula y se crea en bloque para pagarla en el recibo de diciembre.
 - **Bonificación anual** (participación en los beneficios): reparte el 10 % de la utilidad con el tope de 45 o 60 días y la paga en la nómina, con el 0.5 % de INFOTEP.
 - **Horas extras**: sobre las de Frappe HR, con el valor de la hora y los recargos de ley (35 %, 100 % sobre 68 horas semanales y en feriados, y 15 % más en la jornada nocturna).
-- **Volante de pago RD**: formato de impresión del recibo con documento, NSS, AFP, ARS, descuentos de ley, neto y aportes del empleador.
+- **Formato *Volante de pago RD***: impresión del volante con documento, NSS, AFP, ARS, descuentos de ley, neto y aportes del empleador.
 - **Datos del empleado**: cédula (solo avisa si no valida), NSS, pasaporte, AFP y ARS.
 - **TSS**: archivos de autodeterminación (AM), novedades (NV) y rectificativa del IR-3 (RT) para el SUIR Plus; dependientes adicionales del SFS descontados en el recibo.
 - **SISALRIL**: registro de los subsidios por enfermedad común, maternidad y lactancia, con el monto estimado y el reembolso.
 - **DGII**: resúmenes del IR-3 mensual y del IR-13 anual para revisar antes de presentar.
 - **Ministerio de Trabajo**: archivos de la planilla del personal fijo (DGT-3) y de sus cambios (DGT-4) para el SIRLA.
 - **Configuración Nómina RD**: tasas, topes, escalas del ISR por año (incluida la de 2027, Ley 30-26) y tramos, todo editable.
+- **Portal del empleado** (`/rd-compliance/mi-nomina`): volantes de pago en PDF, acumulado del año, saldo de vacaciones y solicitudes de permiso.
 
 ![Volante de pago RD con los descuentos de ley y los aportes del empleador](docs/capturas/volante-pago-rd.png)
 
 La app no modifica el código de ERPNext ni de Frappe HR: todo va por hooks, campos personalizados y configuraciones, así que se pueden actualizar sin conflictos.
 
-**Alcance:** cubre a la persona jurídica del régimen ordinario. El impuesto selectivo al consumo, la DIOR, las zonas francas, el régimen simplificado, los incentivos, el impuesto sobre los activos y las personas físicas con negocio se registran en el perfil tributario de la empresa y se irán cubriendo ([plan](docs/PLAN.md), Fase 8).
+**Alcance:** cubre a la persona jurídica y a la persona física con negocio del régimen ordinario, con los impuestos especiales de arriba. El régimen simplificado (RST) espera el reglamento de la Ley 30-26, y los reportes a las superintendencias de los sectores regulados quedan fuera ([plan](docs/PLAN.md), Fase 8).
 
 Toda la lógica (fiscal y de nómina) se aplica solo a las empresas con país *Dominican Republic*, así que la app convive con empresas de otros países en el mismo sitio: esas imprimen sus facturas con el formato estándar o con el que elijan en la empresa.
 
@@ -61,7 +65,7 @@ Próximamente en el [Marketplace de Frappe](https://github.com/frappe/marketplac
 ### Bench
 
 ```bash
-bench get-app https://github.com/daniellora7/ERPNext-DR-Compilance --branch develop
+bench get-app https://github.com/daniellora7/ERPNext-DR-Compliance --branch develop
 bench --site <sitio> install-app erpnext_rd
 ```
 
@@ -88,7 +92,7 @@ Con la imagen publicada en GHCR, dominio con HTTPS y respaldo diario: [guía de 
 
 | Ruta | Contenido |
 |---|---|
-| `erpnext_rd/` | La app Frappe (módulos DGII Fiscal, DGII Reportes, Padron RNC, ECF y el menú RD Compliance del lado de ERPNext; Nomina RD del lado de Frappe HR) |
+| `erpnext_rd/` | La app Frappe (módulos DGII Fiscal, DGII Reportes, Padron RNC, ECF, Captura Compras, Licitaciones y el menú RD Compliance del lado de ERPNext; Nomina RD del lado de Frappe HR) |
 | `pyproject.toml` | Paquete de la app (lo usan `bench get-app` y Frappe Cloud) |
 | `frontend/` | Panel RD Compliance (Vue 3 + frappe-ui); `bench build` lo compila |
 | `deploy/` | Imagen Docker, stack Compose (con el servicio de respaldo) y script de CI |
@@ -96,6 +100,8 @@ Con la imagen publicada en GHCR, dominio con HTTPS y respaldo diario: [guía de 
 | `docs/DOKPLOY.md` | Despliegue en un servidor con Dokploy |
 | `docs/RESPALDOS.md` | Respaldo diario, copia fuera del servidor y restauración |
 | `docs/PLAN.md` | Plan, fases y estado del proyecto |
+| `docs/NOTAS-TECNICAS.md` | Cómo está hecho cada módulo y las convenciones del código |
+| `CHANGELOG.md` | Cambios de cada versión |
 
 ## Desarrollo
 
@@ -108,7 +114,7 @@ DEV=1 deploy/ci/run-tests.sh
 
 ## Soporte
 
-Errores y sugerencias en las [issues de GitHub](https://github.com/daniellora7/ERPNext-DR-Compilance/issues). No adjunte certificados, contraseñas ni datos reales.
+Errores y sugerencias en las [issues de GitHub](https://github.com/daniellora7/ERPNext-DR-Compliance/issues). No adjunte certificados, contraseñas ni datos reales.
 
 ## Licencia
 

@@ -7,8 +7,8 @@
 
 	<div class="mx-auto w-full max-w-md px-4 py-4">
 		<Alert v-if="error" theme="amber" :title="__('Sin conexión')" :description="error" />
-		<ul class="divide-y divide-outline-gray-1">
-			<li v-for="p in pendientes" :key="p.id_cliente" class="flex items-center justify-between gap-3 py-3">
+		<List :columns="['minmax(0,1fr)', 'auto']" class="list-gap-3">
+			<ListRow v-for="p in pendientes" :key="p.id_cliente" class="py-3">
 				<div class="min-w-0">
 					<p class="truncate text-base font-medium text-ink-gray-8">
 						{{ nombreCaptura(p) }}
@@ -16,8 +16,8 @@
 					<p class="text-sm text-ink-gray-5">{{ __("Guardada en el celular") }}</p>
 				</div>
 				<Badge theme="gray" :label="__('Sin enviar')" />
-			</li>
-			<li v-for="c in capturas" :key="c.name" class="flex items-center justify-between gap-3 py-3">
+			</ListRow>
+			<ListRow v-for="c in capturas" :key="c.name" class="py-3">
 				<div class="min-w-0">
 					<p class="truncate text-base font-medium text-ink-gray-8">
 						{{ c.razon_social_emisor || c.rnc_emisor || c.name }}
@@ -27,8 +27,8 @@
 					</p>
 				</div>
 				<Badge :theme="TEMAS[c.estado] || 'gray'" :label="__(c.estado)" />
-			</li>
-		</ul>
+			</ListRow>
+		</List>
 		<p v-if="!cargando && !capturas.length && !pendientes.length" class="py-8 text-center text-ink-gray-5">
 			{{ __("Todavía no ha enviado facturas.") }}
 		</p>
@@ -38,6 +38,7 @@
 <script setup>
 import { onMounted, ref } from "vue"
 import { Alert, Badge, Button, PageHeader, PageHeaderTitle } from "frappe-ui"
+import { List, ListRow } from "frappe-ui/list"
 
 import { actualizarPendientes, api, nombreCaptura, pendientes } from "@/captura"
 import { __ } from "@/translation"

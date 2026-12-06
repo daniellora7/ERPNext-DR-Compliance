@@ -105,12 +105,12 @@ Disparadores:
 
 Para los proveedores que envían el XML por correo:
 - Botón **Cargar XML** en la lista de *ECF Recibido* (y en el panel): pasa por las mismas validaciones (firma, XSD, RNC del comprador, duplicado) sin enviar el ARECF, con `origen = Carga manual`.
-- Tentativo: leer los adjuntos `.xml` de una *Email Account* de Frappe (cuenta tipo `facturas@empresa`) con el mismo proceso.
+- ✅ (2026-11-19) Adjuntos `.xml` de una *Email Account* de Frappe (cuenta tipo `facturas@empresa`), elegida en la configuración de cada empresa, con el mismo proceso (`captura_compras/correo.py`).
 
 ### 1.5 Interfaz
 
 - Sección **Compras recibidas** en el sidebar de RD Compliance: *ECF Recibido*, *Configuracion Captura Compras*.
-- Panel RD Compliance: tarjeta con los e-CF recibidos sin factura, los que requieren revisión y las aprobaciones comerciales pendientes. **Pendiente**: va con la PWA en v0.5.4 (mismo build del frontend).
+- ✅ (2026-11-17) Panel RD Compliance: tarjeta *Compras recibidas* con los e-CF recibidos sin factura, las facturas en borrador por revisar, las aprobaciones comerciales pendientes, los errores de conversión y las capturas del celular sin factura (`captura_compras/panel.py`).
 - Configurar (documentado, sin código) una *Assignment Rule* sobre *Purchase Invoice* en borrador para el rol del contador.
 
 ### 1.6 Pruebas (`tests/test_captura_compras.py`)
@@ -193,7 +193,7 @@ Ruta nueva en el frontend existente: `/rd-compliance/escanear`, con frappe-ui y 
 - `completar(name: str, total_itbis: float, rd_tipo_bienes_servicios: str | None = None) -> dict`
 - `mis_capturas(limit: int = 20) -> list`
 
-**En el escritorio**: lista de *Captura Compra* con filtros por estado y el botón **Crear factura de compra**. El sidebar de RD Compliance agrega **Escanear facturas** (abre la PWA) y **Capturas**.
+**En el escritorio**: lista de *Captura Compra* con filtros por estado y el botón **Crear factura de compra**. El sidebar de RD Compliance agrega **Capturas de compras**; la lista tiene el botón **Escanear**, que abre la PWA (desde el 2026-12-04 el escáner no va en el sidebar).
 
 ### 2.4 Pruebas
 

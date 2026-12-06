@@ -9,10 +9,13 @@ def boot_session(bootinfo):
 	traducir_dock(bootinfo)
 	formatos_por_empresa(bootinfo)
 	if frappe.session.user != "Guest":
+		from erpnext_rd.navegacion import filtrar_declaraciones
 		from erpnext_rd.rd_compliance.alcance import MODULOS, empresas_rd
 
 		# Los campos de la app solo se ven en estas empresas (`depends_on`, ver alcance.condicion_campo)
 		bootinfo.empresas_rd = empresas_rd()
+		# Declaraciones del menú según el perfil tributario de esas empresas
+		filtrar_declaraciones(bootinfo)
 		# Formatos de la app: no se ofrecen en documentos de otras empresas (public/js/print_view.js)
 		bootinfo.rd_formatos_app = frappe.get_all(
 			"Print Format", filters={"module": ("in", MODULOS)}, pluck="name"

@@ -55,6 +55,10 @@ MEDIANA = "Mediana (51 a 150 empleados)"
 GRANDE = "Grande (más de 150 empleados)"
 TAMANOS = (MICRO, PEQUENA, MEDIANA, GRANDE)
 SIN_SECTOR_REGULADO = "No aplica"
+# Impuesto sobre los activos (Código Tributario arts. 402, 403 y 406, párrafo IV)
+ACTIVOS_GENERAL = "General"
+ACTIVOS_AGROPECUARIO = "Agropecuario"
+ACTIVOS_FIJOS_NETOS = "Financiero o eléctrico"
 ECF_NO_OBLIGADA = "No obligada aún"
 ECF_CERTIFICACION = "En certificación"
 ECF_EMISOR = "Emisor electrónico"
@@ -87,6 +91,7 @@ def perfil(company: str) -> frappe._dict:
 		ecf_estado=ECF_NO_OBLIGADA,
 		ecf_obligada_desde=None,
 		sector_regulado=SIN_SECTOR_REGULADO,
+		sector_activos=ACTIVOS_GENERAL,
 		incentivos=[],
 		existe=False,
 		**{c: 0 for c in ACTIVIDADES},
@@ -103,6 +108,18 @@ def declara_ir2(company: str) -> bool:
 	"""Persona jurídica del régimen ordinario: IR-2, su cuadre, anexos y anticipos de sociedades."""
 	p = perfil(company)
 	return p.tipo_contribuyente == JURIDICA and p.regimen == ORDINARIO
+
+
+def declara_ir1(company: str) -> bool:
+	"""Persona física con negocio del régimen ordinario: IR-1 y su cuadre."""
+	p = perfil(company)
+	return p.tipo_contribuyente == FISICA and p.regimen == ORDINARIO
+
+
+def es_agropecuaria(company: str) -> bool:
+	"""Sector agropecuario: exenta del impuesto sobre los activos (art. 406, párrafo IV) y de la retención
+	del 5% en los pagos del Estado (art. 309, literal e), según la Ley 30-26 (arts. 32 y 17)."""
+	return perfil(company).sector_activos == ACTIVOS_AGROPECUARIO
 
 
 def emisor_electronico(company: str) -> bool:
@@ -234,6 +251,7 @@ def guardar(company: str, valores: str | dict) -> str:
 		"tamano",
 		"cierre_fiscal",
 		"sector_regulado",
+		"sector_activos",
 		"ecf_estado",
 		"ecf_obligada_desde",
 		*ACTIVIDADES,
@@ -327,7 +345,8 @@ def tipos_de_venta(company: str) -> list[str]:
 	p = perfil(company)
 	serie_e = p.ecf_estado == ECF_EMISOR
 	tipos = ["E31", "E32", "E34"] if serie_e else ["B01", "B02", "B04"]
-	if p.exportador:
+	# Exportadores y zonas francas (estas venden al mercado local con el de exportación, NG 05-2019)
+	if p.exportador or any(i.regimen == "Zona franca (Ley 8-90)" for i in incentivos_vigentes(company)):
 		tipos.append("E46" if serie_e else "B16")
 	return tipos
 
@@ -419,6 +438,53 @@ def _propina(company, p):
 	)
 
 
+@requisito("Tasas del ISC vigentes", obligatorio=True)
+def _tasas_isc(company, p):
+	from erpnext_rd.dgii_fiscal import isc
+
+	categorias = isc.categorias_de(company)
+	if not categorias:
+		return None
+	faltan = [c for c in isc.CATEGORIAS if c in categorias and not isc.tasa(c)]
+	return _resultado(
+		not faltan,
+		_("Sin tasa vigente: {0}").format(", ".join(_(c) for c in faltan)) if faltan else "",
+		["Form", "Configuracion DGII"],
+	)
+
+
+@requisito("Cuenta del ISC por pagar", obligatorio=True)
+def _cuenta_isc(company, p):
+	from erpnext_rd.dgii_fiscal import catalogos as cat
+	from erpnext_rd.dgii_fiscal import isc
+
+	if not isc.categorias_de(company):
+		return None
+	cuenta = isc.cuenta_isc(company)
+	return _resultado(
+		bool(cuenta),
+		cuenta or _("Marque la cuenta con el concepto fiscal «{0}».").format(_(cat.ISC)),
+		["Tree", "Account"],
+	)
+
+
+@requisito("Artículos clasificados en el ISC")
+def _articulos_isc(company, p):
+	from erpnext_rd.dgii_fiscal import isc
+
+	categorias = isc.categorias_de(company)
+	if not categorias:
+		return None
+	clasificados = frappe.db.count("Item", {"rd_isc_categoria": ("in", list(categorias)), "disabled": 0})
+	return _resultado(
+		bool(clasificados),
+		_("{0} artículos").format(clasificados)
+		if clasificados
+		else _("Indique la categoría del ISC en los artículos que lo pagan."),
+		["List", "Item"],
+	)
+
+
 @requisito("Casillas del IR-2 en el catálogo de cuentas")
 def _casillas_ir2(company, p):
 	if not declara_ir2(company):
@@ -461,14 +527,55 @@ def _multiplicador(company, p):
 	)
 
 
+@requisito("Exportaciones en el 607 (reembolso del ITBIS)")
+def _exportaciones(company, p):
+	"""El reembolso o la compensación del ITBIS de un exportador se apoya en las facturas de exportación
+	del 607 (B16 / E46): avisa si la empresa exportadora aún no tiene ninguna."""
+	if not cint(p.exportador):
+		return None
+	exporta = frappe.db.exists(
+		"Sales Invoice", {"company": company, "docstatus": 1, "rd_tipo_comprobante": ("in", ("B16", "E46"))}
+	)
+	return _resultado(
+		bool(exporta),
+		_(
+			"Facturas de exportación (B16 / E46) aprobadas: el reporte de soporte junta el saldo a favor del ITBIS."
+		)
+		if exporta
+		else _("Aún no hay facturas de exportación (B16 / E46) aprobadas."),
+		["query-report", "Soporte Reembolso ITBIS Exportadores"],
+	)
+
+
+@requisito("Partes relacionadas marcadas (DIOR)")
+def _partes_relacionadas(company, p):
+	if not cint(p.partes_relacionadas):
+		return None
+	from erpnext_rd.dgii_reportes import dior
+
+	partes = dior.relacionados()
+	total = len(partes["Customer"]) + len(partes["Supplier"])
+	return _resultado(
+		bool(total),
+		_("{0} clientes y {1} proveedores marcados como parte relacionada.").format(
+			len(partes["Customer"]), len(partes["Supplier"])
+		)
+		if total
+		else _(
+			"Marque «Parte relacionada» en los clientes y proveedores vinculados para el resumen de la DIOR."
+		),
+		["query-report", "Operaciones Relacionadas DIOR"],
+	)
+
+
 # Lo que la empresa tiene pero la app aún no cubre (siguientes ramas de la Fase 8)
 PENDIENTES = (
-	(lambda p: any(cint(p.get(c)) for c in CAMPOS_ISC), "Impuesto selectivo al consumo (ISC)", "8.2"),
-	(lambda p: cint(p.partes_relacionadas), "Operaciones con partes relacionadas (DIOR)", "8.3"),
-	(lambda p: cint(p.exportador), "Reembolso o compensación del ITBIS de exportadores", "8.4"),
-	(lambda p: bool(p.incentivos), "Regímenes especiales e incentivos", "8.4 y 8.6"),
+	(
+		lambda p: any(i.regimen == "Proindustria (Ley 392-07)" for i in p.incentivos),
+		"Depreciación acelerada en el IR-2 (anexo D, sección C)",
+		"8.6",
+	),
 	(lambda p: p.regimen == RST, "Régimen simplificado de tributación (RST)", "8.7"),
-	(lambda p: p.tipo_contribuyente == FISICA, "Persona física con negocio (IR-1)", "8.8"),
 )
 
 
@@ -502,14 +609,22 @@ def pendientes(company: str, p) -> list[dict]:
 
 def validar_serie_de_venta(doc, tipo):
 	"""Un emisor electrónico vende con comprobantes electrónicos. Las notas de crédito y débito de
-	facturas con NCF de serie B (de antes de ser emisor) siguen en la serie B."""
+	facturas con NCF de serie B (de antes de ser emisor) siguen en la serie B. En una contingencia
+	declarada en el *Emisor ECF* se vende con la serie B (ecf/contingencia.py)."""
+	if getattr(doc, "meta", None) and doc.meta.has_field("rd_contingencia_ecf"):
+		doc.rd_contingencia_ecf = 0
 	if tipo.serie != "B" or doc.is_return or doc.get("is_debit_note"):
 		return
 	if emisor_electronico(doc.company):
+		from erpnext_rd.ecf import contingencia
+
+		if contingencia.permite_serie_b(doc, tipo):
+			return
 		frappe.throw(
 			_(
 				"{0} es emisor electrónico según su perfil tributario: use el comprobante electrónico "
-				"(serie E) en lugar de {1}."
+				"(serie E) en lugar de {1}. Si no puede emitir e-CF, declare la contingencia en la "
+				"Oficina Virtual y regístrela en el Emisor ECF."
 			).format(doc.company, tipo.name),
 			title=_("Comprobante no permitido"),
 		)

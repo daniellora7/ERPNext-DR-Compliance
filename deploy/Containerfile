@@ -6,15 +6,10 @@ ARG FRAPPE_IMAGE_TAG=version-16
 
 FROM frappe/build:${FRAPPE_IMAGE_TAG} AS builder
 
-ARG FRAPPE_BRANCH=v16.52.0
+ARG FRAPPE_BRANCH=v16.63.1
 ARG FRAPPE_PATH=https://github.com/frappe/frappe
 
-USER frappe
-
 COPY --chown=frappe:frappe deploy/apps.json /opt/frappe/apps.json
-
-# Frappe Builder trae Cypress (solo para sus pruebas): no descargar su binario.
-ENV CYPRESS_INSTALL_BINARY=0
 
 # Frappe + apps oficiales (versiones fijadas en deploy/apps.json)
 RUN bench init \
@@ -56,11 +51,13 @@ WORKDIR /home/frappe/frappe-bench
 
 # PDF de los formatos del constructor de formatos de Frappe (motor Chrome): bibliotecas del sistema y
 # Chromium dentro de la imagen, para no depender de descargarlo la primera vez que se imprime.
+# procps: `ps`, que Frappe usa para reconocer el proceso del servidor de Flow (agente de IA).
 USER root
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     libatk-bridge2.0-0 libatk1.0-0 libnss3 libcups2 libdrm2 libxkbcommon0 libxcomposite1 \
     libxdamage1 libxfixes3 libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2 \
+    procps \
   && rm -rf /var/lib/apt/lists/*
 USER frappe
 RUN bench setup-chrome

@@ -4,7 +4,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "links": [],
- "modified": "2026-10-28 10:00:00.000000",
+ "modified": "2026-11-19 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "ECF",
  "owner": "Administrator",
@@ -158,6 +158,28 @@
    "fieldname": "codigo_seguridad",
    "fieldtype": "Data",
    "label": "Código de seguridad",
+   "read_only": 1
+  },
+  {
+   "fieldname": "estado_dgii",
+   "fieldtype": "Select",
+   "label": "Estado en la DGII",
+   "options": "Pendiente\nAceptado\nAceptado condicional\nRechazado\nNo encontrado\nError\nSin verificar",
+   "default": "Pendiente",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Se consulta solo; un e-CF rechazado o que la DGII no encuentra no se puede aprobar."
+  },
+  {
+   "fieldname": "mensaje_dgii",
+   "fieldtype": "Small Text",
+   "label": "Respuesta de la DGII",
+   "read_only": 1
+  },
+  {
+   "fieldname": "verificado_en",
+   "fieldtype": "Datetime",
+   "label": "Verificado en la DGII",
    "read_only": 1
   },
   {
@@ -339,9 +361,17 @@
    "fieldname": "origen",
    "fieldtype": "Select",
    "label": "Origen",
-   "options": "Recepción electrónica\nCarga manual",
+   "options": "Recepción electrónica\nCarga manual\nCorreo electrónico",
    "default": "Recepción electrónica",
    "read_only": 1
+  },
+  {
+   "fieldname": "comunicacion",
+   "fieldtype": "Link",
+   "label": "Correo",
+   "options": "Communication",
+   "read_only": 1,
+   "depends_on": "eval:doc.origen=='Correo electrónico'"
   },
   {
    "fieldname": "column_break_6",
@@ -371,6 +401,9 @@
   "motivo_no_recibido",
   "fecha_recepcion",
   "codigo_seguridad",
+  "estado_dgii",
+  "mensaje_dgii",
+  "verificado_en",
   "column_break_2",
   "xml",
   "acuse",
@@ -401,6 +434,7 @@
   "section_conversion",
   "estado_conversion",
   "origen",
+  "comunicacion",
   "column_break_6",
   "mensajes_conversion"
  ]

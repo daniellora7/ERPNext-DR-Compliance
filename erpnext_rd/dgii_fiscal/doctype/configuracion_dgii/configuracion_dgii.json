@@ -7,6 +7,13 @@
   "section_general",
   "serie_por_defecto",
   "ambiente_ecf",
+  "menu_todas_declaraciones",
+  "section_ecf_contingencia",
+  "horas_contingencia_ecf",
+  "dias_contingencia_ncf",
+  "dias_reemplazo_contingencia",
+  "column_ecf_contingencia",
+  "certificados_autorizados_ecf",
   "section_alertas",
   "porcentaje_alerta",
   "dias_alerta_vencimiento",
@@ -24,16 +31,23 @@
   "padron_version_dgii",
   "section_anticipos",
   "anticipo_tasa_minima",
+  "anticipo_cuotas_pequenas",
+  "anticipo_ley_30_26_desde",
   "section_ir2",
   "tasa_isr_juridicas",
   "depreciacion_categoria_1",
   "depreciacion_categoria_2",
   "depreciacion_categoria_3",
   "limite_reparaciones_categoria_1",
+  "tasa_impuesto_activos",
   "column_break_ir2",
   "depreciacion_arrendamiento_2",
   "depreciacion_arrendamiento_3",
   "multiplicadores_inflacion",
+  "section_zonas_francas",
+  "tasa_rzf",
+  "section_isc",
+  "tasas_isc",
   "section_tasa_bcrd",
   "tasa_bcrd_activa",
   "tasa_bcrd_tipo",
@@ -70,6 +84,53 @@
    "fieldtype": "Select",
    "label": "Ambiente e-CF DGII",
    "options": "TesteCF\nCerteCF\neCF"
+  },
+  {
+   "default": "0",
+   "description": "Si no se marca, el menú de RD Compliance solo muestra las declaraciones que presentan las empresas según su perfil tributario (ISC, IR-1 o IR-2, DIOR, RZF-01). Los reportes siguen disponibles en la búsqueda.",
+   "fieldname": "menu_todas_declaraciones",
+   "fieldtype": "Check",
+   "label": "Mostrar todas las declaraciones en el menú"
+  },
+  {
+   "fieldname": "section_ecf_contingencia",
+   "fieldtype": "Section Break",
+   "label": "e-CF: contingencia y receptor",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "horas_contingencia_ecf",
+   "fieldtype": "Int",
+   "label": "Plazo de envío sin conexión (horas)",
+   "default": "72",
+   "non_negative": 1,
+   "description": "Los e-CF generados sin conexión se envían a la DGII en este plazo (Decreto 587-24, art. 40; Instructivo de Contingencia de FE de la DGII)."
+  },
+  {
+   "fieldname": "dias_contingencia_ncf",
+   "fieldtype": "Int",
+   "label": "Máximo de días con comprobantes de la serie B",
+   "default": "15",
+   "non_negative": 1,
+   "description": "Contingencia por imposibilidad de emitir e-CF, declarada en la Oficina Virtual (Decreto 587-24, art. 40)."
+  },
+  {
+   "fieldname": "dias_reemplazo_contingencia",
+   "fieldtype": "Int",
+   "label": "Días para enviar los e-CF que reemplazan la serie B",
+   "default": "30",
+   "non_negative": 1,
+   "description": "Contados desde la salida de la contingencia (Instructivo de Contingencia de FE de la DGII)."
+  },
+  {
+   "fieldname": "column_ecf_contingencia",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "certificados_autorizados_ecf",
+   "fieldtype": "Code",
+   "label": "Certificados de las entidades autorizadas por el INDOTEL (PEM)",
+   "description": "Raíz o intermedios, uno tras otro. Si se llenan, el receptor solo acepta e-CF, aprobaciones comerciales y autenticaciones firmados con certificados emitidos por estas entidades. Vacío: se revisan la firma y la vigencia del certificado, no quién lo emitió."
   },
   {
    "fieldname": "section_alertas",
@@ -176,6 +237,20 @@
    "description": "Art. 314 del Código Tributario: si la tasa efectiva de tributación del año declarado no pasa de esta tasa, el anticipo se calcula con ella sobre los ingresos brutos; si la pasa, es la doceava parte del impuesto liquidado."
   },
   {
+   "fieldname": "anticipo_cuotas_pequenas",
+   "fieldtype": "Data",
+   "label": "Cuotas de las pequeñas empresas",
+   "default": "6:50, 9:30, 12:20",
+   "description": "Mes del ejercicio y porcentaje del impuesto liquidado de cada cuota (Código Tributario art. 314, párrafo II, según la Ley 30-26). Vence el último día de ese mes (Guía del Contribuyente No. 12 de la DGII, julio de 2026)."
+  },
+  {
+   "fieldname": "anticipo_ley_30_26_desde",
+   "fieldtype": "Int",
+   "label": "Primer año declarado con los anticipos de la Ley 30-26",
+   "default": "2026",
+   "description": "El IR-2 de ese año es la base de los anticipos de 2027 (calendario de implementación de la DGII, art. 23)"
+  },
+  {
    "fieldname": "section_ir2",
    "fieldtype": "Section Break",
    "label": "Declaración jurada IR-2",
@@ -214,6 +289,13 @@
    "description": "Porcentaje del costo fiscal ajustado de cada edificación; el exceso se capitaliza"
   },
   {
+   "fieldname": "tasa_impuesto_activos",
+   "fieldtype": "Percent",
+   "label": "Tasa del impuesto sobre los activos",
+   "default": "1",
+   "description": "Código Tributario, art. 404"
+  },
+  {
    "fieldname": "column_break_ir2",
    "fieldtype": "Column Break"
   },
@@ -234,6 +316,31 @@
    "fieldtype": "Table",
    "label": "Multiplicadores del ajuste por inflación",
    "options": "Multiplicador Inflacion DGII"
+  },
+  {
+   "fieldname": "section_zonas_francas",
+   "fieldtype": "Section Break",
+   "label": "Zonas francas"
+  },
+  {
+   "fieldname": "tasa_rzf",
+   "fieldtype": "Percent",
+   "label": "ISR sobre las ventas al mercado local (RZF-01)",
+   "default": "3.5",
+   "description": "Ventas de una zona franca industrial al mercado local (formulario RZF-01, según la Ley 253-12)"
+  },
+  {
+   "fieldname": "section_isc",
+   "fieldtype": "Section Break",
+   "label": "Impuesto selectivo al consumo (ISC)",
+   "collapsible": 1,
+   "description": "Tasas ad valorem y montos específicos por categoría y vigencia. La DGII publica los montos específicos del alcohol y del tabaco; desde 2027 se ajustan cada año por la inflación (Ley 30-26, art. 42). Las ventas de artículos con ISC sin tasa vigente no se pueden guardar."
+  },
+  {
+   "fieldname": "tasas_isc",
+   "fieldtype": "Table",
+   "label": "Tasas del ISC",
+   "options": "Tasa ISC"
   },
   {
    "fieldname": "section_tasa_bcrd",
@@ -328,7 +435,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-10-21 18:00:00",
+ "modified": "2026-12-06 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "DGII Fiscal",
  "name": "Configuracion DGII",

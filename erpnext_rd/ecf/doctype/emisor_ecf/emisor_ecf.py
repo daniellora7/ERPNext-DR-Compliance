@@ -14,6 +14,9 @@ class EmisorECF(Document):
 	def validate(self):
 		if not es_empresa_rd(self.company):
 			frappe.throw(_("El emisor electrónico es solo para empresas de República Dominicana."))
+		from erpnext_rd.ecf import contingencia
+
+		contingencia.validar_emisor(self)
 		if not self.certificado:
 			self.titular = self.vigente_desde = self.vigente_hasta = None
 			return
@@ -43,12 +46,23 @@ class EmisorECF(Document):
 			doc.save(ignore_permissions=True)
 			self.certificado = doc.file_url
 
+	def on_update(self):
+		from erpnext_rd.ecf import contingencia
+
+		contingencia.al_cambiar_emisor(self)
+
 	def cargar(self):
-		"""(llave privada, certificado) del .p12 del emisor."""
+		"""(llave privada, certificado) del .p12 del emisor. Se descifra una vez por instancia: las
+		tareas programadas reusan el mismo emisor para todos los e-CF de la empresa."""
 		if not self.certificado:
 			frappe.throw(_("El emisor de {0} no tiene certificado digital.").format(self.company))
+		cargado = getattr(self, "_cargado", None)
+		if cargado and cargado[0] == self.certificado:
+			return cargado[1]
 		archivo = frappe.get_doc("File", {"file_url": self.certificado})
 		clave = (
 			self.get_password("clave_certificado", raise_exception=False) if self.clave_certificado else None
 		)
-		return firma.cargar_certificado(archivo.get_content(), clave)
+		resultado = firma.cargar_certificado(archivo.get_content(), clave)
+		self._cargado = (self.certificado, resultado)
+		return resultado
