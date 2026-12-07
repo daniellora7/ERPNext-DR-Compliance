@@ -193,6 +193,7 @@ Opcionales para más adelante: formato 606 y envío e-CF aceptado (con el certif
 - [x] Tag `v0.3.0` (primera versión, en `version-16`). `v0.4.0` (2026-10-21) es la primera que cumple lo del registro; `v0.5.1` (2026-10-22), la primera que se publica en él.
 - [x] Lo que exige el registro `frappe/marketplace` en el repo (sección 1): `pyproject.toml`, assets precompilados y Semgrep sin hallazgos y en el CI.
 - [x] Publicar la primera versión en el registro: PR [frappe/marketplace#75](https://github.com/frappe/marketplace/pull/75) desde el fork `daniellora7/marketplace`, fusionado el 2026-11-18 con la `0.5.5`, la `0.5.2` y la `0.5.1`.
+- [x] Versión `0.7.0` (2026-12-06): PR [frappe/marketplace#746](https://github.com/frappe/marketplace/pull/746), fusionado el mismo día.
 - [x] CI público en verde en cada PR.
 - [x] Capturas en tema oscuro con datos ficticios (`docs/capturas/`).
 - [x] Enlace de soporte (issues de GitHub con plantillas) y documentación de uso (`docs/GUIA-DE-USO.md`).
