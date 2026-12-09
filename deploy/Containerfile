@@ -1,18 +1,23 @@
 # Imagen ERPNext + HRMS + erpnext_rd, basada en frappe_docker/images/layered (MIT).
 # Build (desde la raiz del repo):
 #   docker build -f deploy/Containerfile -t erpnext-rd:local .
+# Si un antivirus inspecciona HTTPS (p. ej. Kaspersky), pasar su certificado raíz público para que
+# Node lo acepte al descargar dependencias (no queda en la imagen):
+#   docker build --secret id=ca,src=<certificado.pem> -f deploy/Containerfile -t erpnext-rd:local .
 
 ARG FRAPPE_IMAGE_TAG=version-16
 
 FROM frappe/build:${FRAPPE_IMAGE_TAG} AS builder
 
-ARG FRAPPE_BRANCH=v16.63.1
+ARG FRAPPE_BRANCH=v16.65.0
 ARG FRAPPE_PATH=https://github.com/frappe/frappe
 
 COPY --chown=frappe:frappe deploy/apps.json /opt/frappe/apps.json
 
 # Frappe + apps oficiales (versiones fijadas en deploy/apps.json)
-RUN bench init \
+RUN --mount=type=secret,id=ca,required=false,mode=0444 \
+    NODE_EXTRA_CA_CERTS=/run/secrets/ca \
+    bench init \
     --apps_path=/opt/frappe/apps.json \
     --frappe-branch=${FRAPPE_BRANCH} \
     --frappe-path=${FRAPPE_PATH} \
@@ -30,7 +35,9 @@ COPY --chown=frappe:frappe pyproject.toml package.json README.md LICENSE apps/er
 COPY --chown=frappe:frappe frontend apps/erpnext_rd/frontend
 COPY --chown=frappe:frappe erpnext_rd apps/erpnext_rd/erpnext_rd
 
-RUN (env/bin/python -m pip --version >/dev/null 2>&1 \
+RUN --mount=type=secret,id=ca,required=false,mode=0444 \
+    export NODE_EXTRA_CA_CERTS=/run/secrets/ca \
+  && (env/bin/python -m pip --version >/dev/null 2>&1 \
       && env/bin/python -m pip install --no-cache-dir -e apps/erpnext_rd) \
     || uv pip install --python env/bin/python -e apps/erpnext_rd \
   && printf '\nerpnext_rd\n' >> sites/apps.txt \
