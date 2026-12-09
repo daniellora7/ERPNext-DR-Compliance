@@ -516,7 +516,7 @@ class TestReportesDGII(IntegrationTestCase):
 		nombre, contenido = formatos.generar_txt("607", EMPRESA, *SEPTIEMBRE)
 		for _vez in range(2):  # la segunda reemplaza el archivo, no lo duplica
 			formatos.generar_txt_en_cola("607", EMPRESA, *SEPTIEMBRE, usuario="Administrator")
-		archivos = formatos.archivos_txt(EMPRESA, nombre)
+		archivos = formatos.archivos_generados(EMPRESA, nombre)
 		self.assertEqual(len(archivos), 1)
 		archivo = frappe.get_doc("File", archivos[0])
 		self.addCleanup(frappe.delete_doc, "File", archivo.name, ignore_permissions=True)
@@ -536,6 +536,64 @@ class TestReportesDGII(IntegrationTestCase):
 				"Notification Log", {"for_user": "Administrator", "subject": "No se generó el TXT del 608"}
 			)
 		)
+
+	# ------------------------------------------------------------------ Excel
+
+	def _libro(self, formato: str):
+		from io import BytesIO
+
+		from openpyxl import load_workbook
+
+		nombre, contenido = formatos.generar_excel(formato, EMPRESA, *SEPTIEMBRE)
+		self.assertEqual(nombre, f"DGII_F_{formato}_{RNC_EMPRESA}_202609.xlsx")
+		return load_workbook(BytesIO(contenido))
+
+	def test_excel_606_igual_al_txt(self):
+		hoja = self._libro("606").active
+		self.assertEqual(hoja["B3"].value, RNC_EMPRESA)
+		self.assertEqual(hoja["B4"].value, "202609")
+		self.assertEqual(hoja["B5"].value, 2)
+
+		columnas = formatos.COLUMNAS["606"]
+		titulos = [c.value for c in hoja[formatos.FILA_ENCABEZADO]][: len(columnas)]
+		self.assertEqual(titulos, [etiqueta for _clave, etiqueta, _tipo in columnas])
+
+		# Cada fila del detalle, escrita como en el TXT, es la línea correspondiente del TXT
+		_nombre, txt = formatos.generar_txt("606", EMPRESA, *SEPTIEMBRE)
+		lineas = txt.split("\r\n")[1:-1]
+		inicio = formatos.FILA_ENCABEZADO + 1
+		for i, linea in enumerate(lineas):
+			celdas = [c.value for c in hoja[inicio + i]][: len(columnas)]
+			texto = [
+				"" if v is None else (f"{v:.2f}" if tipo == "Currency" else v)
+				for v, (_clave, _etiqueta, tipo) in zip(celdas, columnas, strict=True)
+			]
+			self.assertEqual("|".join(texto), linea)
+
+		compra = next(r for r in range(inicio, inicio + 2) if hoja.cell(r, 4).value == "B0100000123")
+		self.assertEqual(hoja.cell(compra, 3).value, "02")  # el código conserva el cero
+		total = hoja.cell(inicio + 2, 10).value
+		self.assertTrue(total.startswith("=SUM(J"))
+		self.assertEqual(hoja.print_title_rows, f"${formatos.FILA_ENCABEZADO}:${formatos.FILA_ENCABEZADO}")
+
+	def test_excel_607_con_resumen_de_consumo(self):
+		libro = self._libro("607")
+		self.assertEqual(libro.active["B5"].value, 1)  # solo el registro que va en el TXT
+		consumo = libro.worksheets[1]
+		self.assertEqual(consumo["B4"].value, 1)  # una factura de consumo menor
+		self.assertEqual(consumo["A5"].value, "Monto facturado")
+
+	def test_preparar_excel_en_base64(self):
+		import base64
+
+		resultado = formatos.preparar_archivo(
+			"608", EMPRESA, getdate(nowdate()).year, getdate(nowdate()).month, "xlsx"
+		)
+		self.assertFalse(resultado["en_cola"])
+		self.assertTrue(resultado["nombre"].endswith(".xlsx"))
+		self.assertEqual(base64.b64decode(resultado["contenido"])[:2], b"PK")
+		with self.assertRaises(frappe.ValidationError):
+			formatos.preparar_archivo("606", EMPRESA, *SEPTIEMBRE, "pdf")
 
 	def test_empresa_de_otro_pais(self):
 		with self.assertRaises(frappe.ValidationError):
