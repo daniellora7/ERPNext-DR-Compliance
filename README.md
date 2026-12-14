@@ -77,7 +77,7 @@ El repositorio trae una imagen y un stack Compose con Frappe + ERPNext + Frappe 
 
 ```bash
 cp deploy/.env.example deploy/.env   # cambiar contraseñas
-docker build -f deploy/Containerfile -t erpnext-rd:local .   # o usar la imagen de GHCR
+docker build -f deploy/Containerfile -t erpnext-rd:local .   # o usar la imagen de GHCR; con un antivirus que inspecciona HTTPS: --secret id=ca,src=<certificado.pem>
 docker compose -f deploy/compose.yaml --env-file deploy/.env up -d
 docker compose -f deploy/compose.yaml --env-file deploy/.env logs -f create-site
 ```

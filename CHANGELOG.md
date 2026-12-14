@@ -4,6 +4,10 @@ Versiones con [versionado semántico](https://semver.org/lang/es/). La rama `ver
 
 ## Sin publicar
 
+### Cambios
+- Frappe v16.65.0, ERPNext v16.63.0 y Frappe HR v16.60.3.
+- La imagen acepta el certificado raíz de un antivirus que inspecciona HTTPS (`docker build --secret id=ca,src=<certificado.pem>`), necesario desde que Frappe descarga frappe-ui desde GitHub al compilar.
+
 ## v0.7.0 (2026-12-06)
 
 Términos de República Dominicana, e-CF de proveedores por correo y según los Estándares de comportamiento de la DGII, impuesto sobre los activos, anticipos de la Ley 30-26, IR-1, RZF-01, licitaciones sin perfil de proveedor, servidor de Flow y Frappe v16.63.
