@@ -6,6 +6,9 @@ panel). Envía un solo correo por empresa con todo lo del día, a los destinatar
 si no hay, a los usuarios con el rol *Accounts Manager*. Las fechas que caen en sábado, domingo
 o feriado se corren al siguiente día laborable, como lo hace la DGII.
 
+También avisa del certificado digital (.p12) del emisor e-CF: los lunes desde 30 días antes de que
+venza y todos los días en la última semana, porque sin certificado vigente no se firma ningún e-CF.
+
 No sabe si la declaración ya se presentó: es un recordatorio, no un control.
 """
 
@@ -179,6 +182,25 @@ def pendientes(company: str, hoy: date, dias: int) -> list[dict]:
 	return sorted(resultado, key=lambda o: o["vence"])
 
 
+# Último tramo antes del vencimiento del certificado: el aviso deja de ser semanal y pasa a diario
+DIAS_CERTIFICADO_DIARIO = 7
+
+
+def certificado_por_vencer(company: str, hoy: date) -> dict | None:
+	"""El certificado del emisor e-CF habilitado si vence dentro del aviso del monitor o ya venció."""
+	from erpnext_rd.ecf.monitor import DIAS_AVISO_CERTIFICADO
+
+	datos = frappe.db.get_value(
+		"Emisor ECF", company, ["habilitado", "vigente_hasta", "titular"], as_dict=True
+	)
+	if not datos or not datos.habilitado or not datos.vigente_hasta:
+		return None
+	faltan = (getdate(datos.vigente_hasta) - hoy).days
+	if faltan > DIAS_AVISO_CERTIFICADO:
+		return None
+	return {"titular": datos.titular, "vence": getdate(datos.vigente_hasta), "faltan": faltan}
+
+
 def empresas_rd() -> list[str]:
 	return frappe.get_all("Company", filters={"country": PAIS}, pluck="name")
 
@@ -206,9 +228,33 @@ def destinatarios() -> list[str]:
 	)
 
 
-def mensaje(company: str, avisos: list[dict], secuencias: list[dict], carnets: list | None = None) -> str:
+def mensaje(
+	company: str,
+	avisos: list[dict],
+	secuencias: list[dict],
+	carnets: list | None = None,
+	certificado: dict | None = None,
+) -> str:
 	"""Correo en HTML simple, sin colores: se lee igual en cualquier cliente de correo."""
 	partes = [f"<p>{_('Recordatorio de cumplimiento de {0}.').format(frappe.bold(company))}</p>"]
+	if certificado:
+		cuando = (
+			_("venció el {0}").format(formatdate(certificado["vence"]))
+			if certificado["faltan"] < 0
+			else _("vence hoy")
+			if not certificado["faltan"]
+			else _("vence el {0} (en {1} días)").format(
+				formatdate(certificado["vence"]), certificado["faltan"]
+			)
+		)
+		partes.append(
+			"<p>{}</p>".format(
+				_(
+					"El certificado digital del emisor e-CF ({0}) {1}. Sin certificado vigente no se pueden firmar"
+					" ni enviar e-CF: renuévelo con la entidad certificadora y cargue el .p12 nuevo en Emisor ECF."
+				).format(certificado["titular"] or _("sin titular"), cuando)
+			)
+		)
 	if avisos:
 		filas = "".join(
 			"<tr><td style='padding:4px 12px 4px 0'>{}</td><td style='padding:4px 12px 4px 0'>{}</td>"
@@ -279,12 +325,15 @@ def enviar_recordatorios(hoy: date | None = None) -> int:
 		semanal = avisos or hoy.weekday() == 0
 		secuencias = secuencias_con_aviso(company) if semanal else []
 		carnets = regimenes.carnets_por_vencer(company, hoy) if semanal else []
-		if not (avisos or secuencias or carnets):
+		certificado = certificado_por_vencer(company, hoy)
+		if certificado and not (semanal or certificado["faltan"] <= DIAS_CERTIFICADO_DIARIO):
+			certificado = None
+		if not (avisos or secuencias or carnets or certificado):
 			continue
 		frappe.sendmail(
 			recipients=correos,
 			subject=_("RD Compliance: vencimientos de {0}").format(company),
-			message=mensaje(company, avisos, secuencias, carnets),
+			message=mensaje(company, avisos, secuencias, carnets, certificado),
 			reference_doctype="Company",
 			reference_name=company,
 		)
@@ -304,8 +353,9 @@ def vista_previa() -> str:
 		avisos = pendientes(company, hoy, dias)
 		secuencias = secuencias_con_aviso(company)
 		carnets = regimenes.carnets_por_vencer(company, hoy)
-		if avisos or secuencias or carnets:
-			partes.append(mensaje(company, avisos, secuencias, carnets))
+		certificado = certificado_por_vencer(company, hoy)
+		if avisos or secuencias or carnets or certificado:
+			partes.append(mensaje(company, avisos, secuencias, carnets, certificado))
 	proximos = [
 		o
 		for company in empresas_rd()

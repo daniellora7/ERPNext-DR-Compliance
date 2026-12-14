@@ -4,7 +4,7 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "links": [],
- "modified": "2026-11-13 15:08:52.838728",
+ "modified": "2026-12-03 17:30:00.000000",
  "modified_by": "Administrator",
  "module": "ECF",
  "owner": "Administrator",
@@ -86,7 +86,7 @@
    "fieldname": "certificado",
    "fieldtype": "Attach",
    "label": "Certificado (.p12)",
-   "description": "Emitido por una entidad certificadora autorizada por el INDOTEL a nombre del RNC de la empresa. Se guarda como archivo privado."
+   "description": "Emitido por una entidad certificadora autorizada por el INDOTEL a nombre del representante legal de la empresa ante la DGII. Guarde antes una copia del .p12 y de su contraseña en un lugar seguro: algunas entidades permiten descargarlo una sola vez. Se guarda como archivo privado."
   },
   {
    "fieldname": "clave_certificado",

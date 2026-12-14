@@ -64,7 +64,7 @@ Para recibir los vencimientos por correo, active *Enviar recordatorios de vencim
 ### Emisor
 
 1. En *RD Compliance → Configuración DGII*, elija el **ambiente**: TesteCF (pruebas), CerteCF (certificación) o eCF (producción).
-2. En *Configuración → Emisores y certificados*, cree el emisor de la empresa. Suba el **certificado .p12** emitido a nombre del RNC (queda como archivo privado) y su contraseña. La app muestra el titular y la vigencia.
+2. En *Configuración → Emisores y certificados*, cree el emisor de la empresa. Suba el **certificado .p12** (queda como archivo privado) y su contraseña. La app muestra el titular y la vigencia. El certificado se pide a nombre del **representante legal de la empresa ante la DGII**. Antes de subirlo, guarde una copia del `.p12` y de su contraseña en un lugar seguro: algunas entidades certificadoras (por ejemplo, Digifirma) permiten descargarlo una sola vez.
 3. Si marca **Enviar los e-CF a la DGII**, cada e-CF firmado se envía a la DGII. Con **Emitir al aprobar la factura** se emite en segundo plano, sin usar el botón.
 4. Registre las secuencias electrónicas (E31, E32…) como en el paso 2.
 

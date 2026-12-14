@@ -96,6 +96,7 @@ class TestRecordatorios(IntegrationTestCase):
 			patch.object(recordatorios, "empresas_rd", return_value=[EMPRESA]),
 			patch.object(recordatorios, "_con_nomina", return_value=False),
 			patch.object(recordatorios, "secuencias_con_aviso", return_value=[]),
+			patch.object(recordatorios, "certificado_por_vencer", return_value=None),
 			patch.object(frappe, "sendmail") as sendmail,
 		):
 			self.assertEqual(recordatorios.enviar_recordatorios(date(2026, 10, 12)), 1)
@@ -118,9 +119,40 @@ class TestRecordatorios(IntegrationTestCase):
 			patch.object(recordatorios, "empresas_rd", return_value=[EMPRESA]),
 			patch.object(recordatorios, "_con_nomina", return_value=False),
 			patch.object(recordatorios, "secuencias_con_aviso", return_value=[secuencia]),
+			patch.object(recordatorios, "certificado_por_vencer", return_value=None),
 			patch.object(frappe, "sendmail") as sendmail,
 		):
 			# Martes 13/10 sin vencimientos: no se envía; lunes 19/10: sí
 			self.assertEqual(recordatorios.enviar_recordatorios(date(2026, 10, 13)), 0)
 			self.assertEqual(recordatorios.enviar_recordatorios(date(2026, 10, 19)), 1)
 		self.assertIn("por agotarse", sendmail.call_args.kwargs["message"])
+
+	def test_certificado_por_vencer(self):
+		emisor = frappe._dict(habilitado=1, vigente_hasta=date(2026, 11, 10), titular="ANA PEREZ")
+		with patch.object(frappe.db, "get_value", return_value=emisor):
+			self.assertIsNone(recordatorios.certificado_por_vencer(EMPRESA, date(2026, 10, 1)))
+			self.assertEqual(recordatorios.certificado_por_vencer(EMPRESA, date(2026, 11, 3))["faltan"], 7)
+			self.assertEqual(recordatorios.certificado_por_vencer(EMPRESA, date(2026, 11, 12))["faltan"], -2)
+			emisor.habilitado = 0
+			self.assertIsNone(recordatorios.certificado_por_vencer(EMPRESA, date(2026, 11, 3)))
+
+	def test_certificado_los_lunes_y_a_diario_la_ultima_semana(self):
+		def certificado(company, hoy):
+			faltan = (date(2026, 11, 10) - hoy).days
+			return {"titular": "ANA PEREZ", "vence": date(2026, 11, 10), "faltan": faltan}
+
+		with (
+			patch.object(recordatorios, "empresas_rd", return_value=[EMPRESA]),
+			patch.object(recordatorios, "_con_nomina", return_value=False),
+			patch.object(recordatorios, "pendientes", return_value=[]),
+			patch.object(recordatorios, "secuencias_con_aviso", return_value=[]),
+			patch.object(recordatorios.regimenes, "carnets_por_vencer", return_value=[]),
+			patch.object(recordatorios, "certificado_por_vencer", side_effect=certificado),
+			patch.object(frappe, "sendmail") as sendmail,
+		):
+			# Martes 27/10, a 14 días: no; lunes 2/11: sí; martes 3/11, a 7 días: sí
+			self.assertEqual(recordatorios.enviar_recordatorios(date(2026, 10, 27)), 0)
+			self.assertEqual(recordatorios.enviar_recordatorios(date(2026, 11, 2)), 1)
+			self.assertEqual(recordatorios.enviar_recordatorios(date(2026, 11, 3)), 1)
+		self.assertIn("ANA PEREZ", sendmail.call_args.kwargs["message"])
+		self.assertIn("en 7 días", sendmail.call_args.kwargs["message"])
