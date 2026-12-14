@@ -5,6 +5,8 @@ línea con los campos separados por "|", montos con punto decimal y 2 decimales,
 AAAAMMDD y campos sin dato vacíos. Nombre: DGII_F_<formato>_<RNC>_<AAAAMM>.TXT.
 """
 
+import base64
+
 import frappe
 from frappe import _
 from frappe.utils import cint, escape_html, flt
@@ -146,11 +148,10 @@ def _valor(valor, tipo: str) -> str:
 	return str(valor or "").replace("|", " ").strip()
 
 
-def generar_txt(formato: str, company: str, anio, mes) -> tuple[str, str]:
-	"""Devuelve (nombre de archivo, contenido) del TXT para la Oficina Virtual."""
-	filas = obtener(formato, company, anio, mes)
-	if formato == "607":
-		filas = [f for f in filas if f["_en_txt"]]
+def _registros(formato: str, company: str, anio, mes) -> tuple[list[dict], list[dict], str, str]:
+	"""(todas las filas, filas que van en el envío, RNC de la empresa, período AAAAMM)."""
+	todas = obtener(formato, company, anio, mes)
+	filas = [f for f in todas if f["_en_txt"]] if formato == "607" else todas
 	if not filas:
 		frappe.throw(
 			_(
@@ -164,13 +165,165 @@ def generar_txt(formato: str, company: str, anio, mes) -> tuple[str, str]:
 	if not rnc:
 		frappe.throw(_("La empresa {0} no tiene RNC (ID Fiscal)").format(company))
 
-	periodo = f"{cint(anio):04d}{cint(mes):02d}"
+	return todas, filas, rnc, f"{cint(anio):04d}{cint(mes):02d}"
+
+
+def generar_txt(formato: str, company: str, anio, mes) -> tuple[str, str]:
+	"""Devuelve (nombre de archivo, contenido) del TXT para la Oficina Virtual."""
+	_todas, filas, rnc, periodo = _registros(formato, company, anio, mes)
 	columnas = COLUMNAS[formato]
 	lineas = [f"{formato}|{rnc}|{periodo}|{len(filas)}"]
 	for fila in filas:
 		lineas.append("|".join(_valor(fila.get(clave), tipo) for clave, _etiqueta, tipo in columnas))
 
 	return f"DGII_F_{formato}_{rnc}_{periodo}.TXT", "\r\n".join(lineas) + "\r\n"
+
+
+# Totales del «Resumen General de Facturas de Consumo» de la OFV (607)
+CAMPOS_CONSUMO = (
+	("monto_facturado", "Monto facturado"),
+	("itbis_facturado", "ITBIS facturado"),
+	("isc", "Impuesto selectivo"),
+	("otros_impuestos", "Otros impuestos"),
+	("propina_legal", "Propina legal"),
+	("efectivo", "Efectivo"),
+	("cheque_transferencia", "Cheque / transferencia / depósito"),
+	("tarjeta", "Tarjeta débito / crédito"),
+	("venta_credito", "Venta a crédito"),
+	("bonos", "Bonos o certificados de regalo"),
+	("permuta", "Permuta"),
+	("otras_formas", "Otras formas de venta"),
+)
+
+TITULOS = {
+	"606": "Compras de Bienes y Servicios",
+	"607": "Ventas de Bienes y Servicios",
+	"608": "Comprobantes Anulados",
+	"609": "Pagos al Exterior",
+}
+FILA_ENCABEZADO = 8  # fila de los títulos de columna; el detalle empieza debajo
+
+
+def generar_excel(formato: str, company: str, anio, mes) -> tuple[str, bytes]:
+	"""Devuelve (nombre de archivo, contenido) de un Excel para revisar e imprimir el formato.
+
+	Lleva los mismos registros y valores que el TXT, con las columnas en el orden de la herramienta
+	de envío de la DGII (se pueden copiar en bloque y pegar en ella). Después van el documento del
+	ERP y las observaciones, que no forman parte del formato."""
+	from io import BytesIO
+
+	from openpyxl import Workbook
+
+	todas, filas, rnc, periodo = _registros(formato, company, anio, mes)
+	libro = Workbook()
+	hoja = libro.active
+	hoja.title = _("Formato {0}").format(formato)
+	_hoja_formato(hoja, formato, company, rnc, periodo, filas)
+	if formato == "607":
+		_hoja_consumo(libro.create_sheet(_("Resumen de consumo")), datos.resumen_consumo(todas))
+
+	salida = BytesIO()
+	libro.save(salida)
+	return f"DGII_F_{formato}_{rnc}_{periodo}.xlsx", salida.getvalue()
+
+
+def _hoja_formato(hoja, formato: str, company: str, rnc: str, periodo: str, filas: list[dict]):
+	from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+	from openpyxl.utils import get_column_letter
+
+	columnas = COLUMNAS[formato]
+	gris = Font(color="666666", italic=True)
+	negrita = Font(bold=True)
+
+	hoja["A1"] = _("Formato de Envío {0}: {1}").format(formato, _(TITULOS[formato]))
+	hoja["A1"].font = Font(bold=True, size=14)
+	hoja["A2"] = company
+	encabezado = ((_("RNC o Cédula"), rnc), (_("Período"), periodo), (_("Cantidad de registros"), len(filas)))
+	for i, (etiqueta, valor) in enumerate(encabezado, start=3):
+		hoja.cell(i, 1, etiqueta).font = negrita
+		hoja.cell(i, 2, valor).alignment = Alignment(horizontal="left")
+	hoja["A6"] = _(
+		"Mismos datos que el TXT del ERP, en el orden de columnas de la herramienta de envío de la DGII. "
+		"Si un dato está mal, corríjalo en la factura y vuelva a descargar: así el formato coincide con la contabilidad."
+	)
+	hoja["A6"].font = gris
+
+	titulos = [_(etiqueta) for _clave, etiqueta, _tipo in columnas] + [
+		_("Documento en el ERP"),
+		_("Observaciones"),
+	]
+	fondo = PatternFill("solid", fgColor="E8E8E8")
+	linea = Border(bottom=Side(style="thin", color="999999"))
+	for c, titulo in enumerate(titulos, start=1):
+		celda = hoja.cell(FILA_ENCABEZADO, c, titulo)
+		celda.font = negrita
+		celda.fill = fondo
+		celda.border = linea
+		celda.alignment = Alignment(wrap_text=True, vertical="center")
+		hoja.column_dimensions[get_column_letter(c)].width = 18
+	hoja.column_dimensions["A"].width = 22  # también lleva las etiquetas del encabezado
+	hoja.column_dimensions[get_column_letter(len(titulos) - 1)].width = 24
+	hoja.column_dimensions[get_column_letter(len(titulos))].width = 70
+	hoja.row_dimensions[FILA_ENCABEZADO].height = 48
+
+	aviso = PatternFill("solid", fgColor="FFF1D6")
+	for r, fila in enumerate(filas, start=FILA_ENCABEZADO + 1):
+		for c, (clave, _etiqueta, tipo) in enumerate(columnas, start=1):
+			valor = fila.get(clave)
+			if tipo == "Currency":
+				celda = hoja.cell(r, c, None if valor is None else abs(flt(valor, 2)))
+				celda.number_format = "#,##0.00"
+			else:
+				# Texto: conserva los ceros a la izquierda de códigos, RNC y fechas AAAAMMDD
+				celda = hoja.cell(r, c, _valor(valor, tipo) or None)
+				celda.number_format = "@"
+		hoja.cell(r, len(columnas) + 1, fila.get("_documento"))
+		if fila.get("_avisos"):
+			celda = hoja.cell(r, len(columnas) + 2, fila["_avisos"])
+			celda.fill = aviso
+
+	montos = [c for c, (_clave, _etiqueta, tipo) in enumerate(columnas, start=1) if tipo == "Currency"]
+	if montos:
+		r = FILA_ENCABEZADO + len(filas) + 1
+		hoja.cell(r, 1, _("Totales")).font = negrita
+		for c in montos:
+			letra = get_column_letter(c)
+			celda = hoja.cell(r, c, f"=SUM({letra}{FILA_ENCABEZADO + 1}:{letra}{r - 1})")
+			celda.font = negrita
+			celda.number_format = "#,##0.00"
+			celda.border = Border(top=Side(style="thin", color="999999"))
+
+	hoja.freeze_panes = hoja.cell(FILA_ENCABEZADO + 1, 1)
+	hoja.print_title_rows = f"{FILA_ENCABEZADO}:{FILA_ENCABEZADO}"
+	hoja.page_setup.orientation = "landscape"
+	hoja.page_setup.paperSize = hoja.PAPERSIZE_LETTER
+	hoja.page_setup.fitToWidth = 1
+	hoja.page_setup.fitToHeight = 0
+	hoja.sheet_properties.pageSetUpPr.fitToPage = True
+	hoja.oddFooter.center.text = _("Página &P de &N")
+
+
+def _hoja_consumo(hoja, resumen: dict):
+	"""Totales de las facturas de consumo que no van en el TXT (se digitan en la OFV)."""
+	from openpyxl.styles import Font
+
+	hoja["A1"] = _("Resumen General de Facturas de Consumo (F.C.) para la Oficina Virtual")
+	hoja["A1"].font = Font(bold=True, size=14)
+	hoja["A2"] = _(
+		"Las facturas de consumo menores a RD$250,000 no van en el TXT: digite estos totales al enviar el 607."
+	)
+	hoja["A2"].font = Font(color="666666", italic=True)
+	hoja.append([])
+	hoja.append([_("Cantidad de facturas de consumo"), cint(resumen["cantidad"])])
+	for clave, etiqueta in CAMPOS_CONSUMO:
+		hoja.append([_(etiqueta), flt(resumen[clave], 2)])
+		hoja.cell(hoja.max_row, 2).number_format = "#,##0.00"
+	hoja.column_dimensions["A"].width = 40
+	hoja.column_dimensions["B"].width = 18
+
+
+GENERAR = {"txt": generar_txt, "xlsx": generar_excel}
+NOMBRE_ARCHIVO = {"txt": "TXT", "xlsx": "Excel"}
 
 
 @frappe.whitelist()
@@ -201,42 +354,53 @@ def facturas_del_periodo(formato: str, company: str, anio, mes) -> int:
 
 
 @frappe.whitelist(methods=["POST"])
-def preparar_txt(formato: str, company: str, anio: int, mes: int) -> dict:
-	"""Con pocas facturas devuelve el archivo (`nombre` y `contenido`). Con muchas, encola la
-	generación y avisa al usuario cuando el archivo está listo."""
+def preparar_archivo(formato: str, company: str, anio: int, mes: int, tipo: str = "txt") -> dict:
+	"""Con pocas facturas devuelve el archivo (`nombre` y `contenido`; el Excel, en base64). Con
+	muchas, encola la generación y avisa al usuario cuando el archivo está listo."""
 	frappe.only_for(ROLES)
 	frappe.has_permission("Company", doc=company, throw=True)
 	if formato not in GENERADORES:
 		frappe.throw(_("Formato desconocido: {0}").format(formato))
+	if tipo not in GENERAR:
+		frappe.throw(_("Tipo de archivo desconocido: {0}").format(tipo))
 	if facturas_del_periodo(formato, company, anio, mes) <= FACTURAS_EN_LINEA:
-		nombre, contenido = generar_txt(formato, company, anio, mes)
+		nombre, contenido = GENERAR[tipo](formato, company, anio, mes)
+		if isinstance(contenido, bytes):
+			contenido = base64.b64encode(contenido).decode()
 		return {"en_cola": False, "nombre": nombre, "contenido": contenido}
 
 	frappe.enqueue(
-		"erpnext_rd.dgii_reportes.formatos.generar_txt_en_cola",
+		"erpnext_rd.dgii_reportes.formatos.generar_en_cola",
 		queue="long",
 		timeout=1500,
-		job_id=f"txt-dgii-{formato}-{company}-{cint(anio)}-{cint(mes)}",
+		job_id=f"{tipo}-dgii-{formato}-{company}-{cint(anio)}-{cint(mes)}",
 		deduplicate=True,
 		formato=formato,
 		company=company,
 		anio=cint(anio),
 		mes=cint(mes),
 		usuario=frappe.session.user,
+		tipo=tipo,
 	)
 	return {"en_cola": True}
 
 
-def generar_txt_en_cola(formato: str, company: str, anio: int, mes: int, usuario: str):
-	"""Guarda el TXT como archivo privado de la empresa (reemplaza el del mismo período) y lo
-	avisa con una notificación y un mensaje en pantalla."""
+@frappe.whitelist(methods=["POST"])
+def preparar_txt(formato: str, company: str, anio: int, mes: int) -> dict:
+	"""Compatibilidad: usar `preparar_archivo`."""
+	return preparar_archivo(formato, company, anio, mes, "txt")
+
+
+def generar_en_cola(formato: str, company: str, anio: int, mes: int, usuario: str, tipo: str = "txt"):
+	"""Guarda el archivo como privado de la empresa (reemplaza el del mismo período) y lo avisa
+	con una notificación y un mensaje en pantalla."""
 	try:
-		nombre, contenido = generar_txt(formato, company, anio, mes)
+		nombre, contenido = GENERAR[tipo](formato, company, anio, mes)
 	except frappe.ValidationError as e:
-		_avisar(usuario, _("No se generó el TXT del {0}").format(formato), str(e))
+		_avisar(usuario, _("No se generó el {0} del {1}").format(NOMBRE_ARCHIVO[tipo], formato), str(e))
 		return
 
-	for anterior in archivos_txt(company, nombre):
+	for anterior in archivos_generados(company, nombre):
 		frappe.delete_doc("File", anterior, ignore_permissions=True)
 	archivo = frappe.get_doc(
 		{
@@ -253,7 +417,7 @@ def generar_txt_en_cola(formato: str, company: str, anio: int, mes: int, usuario
 	enlace = '<a href="{0}" download="{1}">{1}</a>'.format(escape_html(archivo.file_url), escape_html(nombre))
 	_avisar(
 		usuario,
-		_("TXT del {0} listo").format(formato),
+		_("{0} del {1} listo").format(NOMBRE_ARCHIVO[tipo], formato),
 		_("Descargue {0}. También queda en los adjuntos de la empresa {1}.").format(
 			enlace, escape_html(company)
 		),
@@ -261,16 +425,21 @@ def generar_txt_en_cola(formato: str, company: str, anio: int, mes: int, usuario
 	)
 
 
-def archivos_txt(company: str, nombre: str) -> list[str]:
+def generar_txt_en_cola(formato: str, company: str, anio: int, mes: int, usuario: str):
+	"""Compatibilidad con trabajos ya encolados: usar `generar_en_cola`."""
+	generar_en_cola(formato, company, anio, mes, usuario, "txt")
+
+
+def archivos_generados(company: str, nombre: str) -> list[str]:
 	"""Frappe le agrega un sufijo al nombre si ya hay un archivo igual en el disco (otra empresa
 	con el mismo RNC y período, o uno huérfano), por eso se busca por el comienzo del nombre."""
-	base = nombre.removesuffix(".TXT")
+	base, extension = nombre.rsplit(".", 1)
 	return frappe.get_all(
 		"File",
 		filters={
 			"attached_to_doctype": "Company",
 			"attached_to_name": company,
-			"file_name": ("like", f"{base}%.TXT"),
+			"file_name": ("like", f"{base}%.{extension}"),
 		},
 		pluck="name",
 	)
@@ -378,21 +547,8 @@ def _total(etiqueta: str, filas: list[dict], clave: str) -> dict:
 def _mensaje_consumo(resumen: dict) -> str:
 	if not resumen["cantidad"]:
 		return _("No hay facturas de consumo menores a RD$250,000 en el período (resumen de la OFV en cero).")
-	filas = [
-		(_("Cantidad de facturas de consumo"), f"{resumen['cantidad']}"),
-		(_("Monto facturado"), resumen["monto_facturado"]),
-		(_("ITBIS facturado"), resumen["itbis_facturado"]),
-		(_("Impuesto selectivo"), resumen["isc"]),
-		(_("Otros impuestos"), resumen["otros_impuestos"]),
-		(_("Propina legal"), resumen["propina_legal"]),
-		(_("Efectivo"), resumen["efectivo"]),
-		(_("Cheque / transferencia / depósito"), resumen["cheque_transferencia"]),
-		(_("Tarjeta débito / crédito"), resumen["tarjeta"]),
-		(_("Venta a crédito"), resumen["venta_credito"]),
-		(_("Bonos o certificados de regalo"), resumen["bonos"]),
-		(_("Permuta"), resumen["permuta"]),
-		(_("Otras formas de venta"), resumen["otras_formas"]),
-	]
+	filas = [(_("Cantidad de facturas de consumo"), f"{resumen['cantidad']}")]
+	filas += [(_(etiqueta), resumen[clave]) for clave, etiqueta in CAMPOS_CONSUMO]
 
 	# Colores con los tokens de frappe-ui que usa el escritorio v16 (se adaptan al modo oscuro)
 	def celda(i: int) -> str:

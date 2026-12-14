@@ -40,30 +40,46 @@ erpnext_rd.formato_dgii = (formato) => {
 		},
 
 		onload(report) {
-			report.page.add_inner_button(__("Descargar TXT DGII"), () => {
-				const f = report.get_values();
-				if (!f) return;
-				const args = { formato, company: f.company, anio: f.anio, mes: f.mes };
-				// Con muchas facturas el TXT se genera en segundo plano y llega como notificación.
-				frappe.call({ method: "erpnext_rd.dgii_reportes.formatos.preparar_txt", args }).then(({ message }) => {
-					if (message.en_cola) {
-						frappe.show_alert({
-							message: __(
-								"El período tiene muchas facturas: el TXT se genera en segundo plano y le avisaremos al terminar."
-							),
-							indicator: "blue",
-						});
-						return;
-					}
-					const blob = new Blob([message.contenido], { type: "text/plain;charset=utf-8" });
-					const enlace = Object.assign(document.createElement("a"), {
-						href: URL.createObjectURL(blob),
-						download: message.nombre,
-					});
-					enlace.click();
-					URL.revokeObjectURL(enlace.href);
-				});
-			});
+			const descargar = erpnext_rd.descargar_formato_dgii;
+			report.page.add_inner_button(__("Descargar TXT DGII"), () => descargar(report, formato, "txt"));
+			report.page.add_inner_button(
+				__("Descargar Excel con formato DGII"),
+				() => descargar(report, formato, "xlsx"),
+				__("Actions")
+			);
 		},
 	};
+};
+
+// Asignaciones (no `const` ni `function` sueltos): el archivo se evalúa una vez por cada reporte abierto.
+erpnext_rd.descargar_formato_dgii = (report, formato, tipo) => {
+	const f = report.get_values();
+	if (!f) return;
+	const { nombre, mime } = {
+		txt: { nombre: "TXT", mime: "text/plain;charset=utf-8" },
+		xlsx: { nombre: "Excel", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+	}[tipo];
+	const args = { formato, company: f.company, anio: f.anio, mes: f.mes, tipo };
+	// Con muchas facturas el archivo se genera en segundo plano y llega como notificación.
+	frappe.call({ method: "erpnext_rd.dgii_reportes.formatos.preparar_archivo", args }).then(({ message }) => {
+		if (message.en_cola) {
+			frappe.show_alert({
+				message: __(
+					"El período tiene muchas facturas: el {0} se genera en segundo plano y le avisaremos al terminar.",
+					[nombre]
+				),
+				indicator: "blue",
+			});
+			return;
+		}
+		// El Excel llega en base64; el TXT, como texto.
+		const contenido =
+			tipo === "txt" ? message.contenido : Uint8Array.from(atob(message.contenido), (c) => c.charCodeAt(0));
+		const enlace = Object.assign(document.createElement("a"), {
+			href: URL.createObjectURL(new Blob([contenido], { type: mime })),
+			download: message.nombre,
+		});
+		enlace.click();
+		URL.revokeObjectURL(enlace.href);
+	});
 };
