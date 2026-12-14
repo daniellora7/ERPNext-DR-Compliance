@@ -1,4 +1,5 @@
-// Envío e-CF: reenviar a la DGII (firmado sin enviar, con error o en contingencia) y entregar al comprador
+// Envío e-CF: reenviar a la DGII (firmado sin enviar, con error o en contingencia), consultar el resultado
+// de uno en proceso y entregar al comprador
 frappe.ui.form.on("Envio ECF", {
 	refresh(frm) {
 		if (["Firmado", "Error", "Contingencia"].includes(frm.doc.estado)) {
@@ -13,7 +14,18 @@ frappe.ui.form.on("Envio ECF", {
 					.then(() => frm.reload_doc())
 			);
 		}
-		const con_comprador = ["E31", "E33", "E34", "E44", "E45"].includes(frm.doc.tipo_ecf);
+		if (frm.doc.estado === "En proceso" && frm.doc.track_id) {
+			frm.add_custom_button(__("Consultar a la DGII"), () =>
+				frappe
+					.call({
+						method: "erpnext_rd.ecf.emision.consultar",
+						args: { envio: frm.doc.name },
+						freeze: true,
+					})
+					.then(() => frm.reload_doc())
+			);
+		}
+		const con_comprador =["E31", "E33", "E34", "E44", "E45"].includes(frm.doc.tipo_ecf);
 		if (
 			con_comprador &&
 			!frm.doc.es_rfce &&

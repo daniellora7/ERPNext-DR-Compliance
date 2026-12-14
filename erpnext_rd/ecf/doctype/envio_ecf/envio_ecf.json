@@ -197,9 +197,9 @@
   {
    "fieldname": "intentos",
    "fieldtype": "Int",
-   "label": "Intentos sin respuesta de la DGII",
+   "label": "Intentos sin respuesta final de la DGII",
    "read_only": 1,
-   "description": "Si la DGII no responde, el e-CF ya firmado queda en contingencia y se reenvía solo, cada vez más espaciado (de 15 minutos a 4 horas)."
+   "description": "En contingencia, los reenvíos; en proceso, las consultas del resultado sin estado final. Ambos se repiten solos, cada vez más espaciados (de 15 minutos a 4 horas); las consultas se detienen a las 15 y el envío queda para revisión manual."
   },
   {
    "fieldname": "column_break_contingencia",

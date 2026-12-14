@@ -15,7 +15,9 @@ from frappe.utils import add_to_date, now_datetime
 from lxml import etree
 
 from erpnext_rd.ecf import certificacion, emision, esquemas, firma, recepcion
+from erpnext_rd.ecf.cliente import ErrorDGII
 from erpnext_rd.tests.test_ecf import SEMILLA, Respuesta, certificado_de_prueba, datos_e31
+from erpnext_rd.tests.utils import config_temporal
 
 EMPRESA = "_Test ECF RD"
 RNC_EMPRESA = "130000001"
@@ -24,15 +26,24 @@ RECEPTOR = "https://receptor.test"
 
 
 class SesionCompleta:
-	"""DGII y otro contribuyente simulados. `caida` hace que la DGII responda 503."""
+	"""DGII y otro contribuyente simulados. `caida` hace que la DGII responda 503; `trackids` es lo que
+	la DGII ya recibió del e-NCF y `resultado`, el estado que devuelve la consulta por trackId."""
 
 	caida: ClassVar[bool] = False
 	llamadas: ClassVar[list] = []
+	trackids: ClassVar[list] = []
+	resultado: ClassVar[str] = "Aceptado"
 
 	def get(self, url, **kw):
 		type(self).llamadas.append(("GET", url, kw))
 		if url.endswith("/semilla"):
 			return Respuesta(contenido=SEMILLA)
+		if "consultatrackids" in url:
+			if not type(self).trackids:
+				return Respuesta({"mensaje": "No encontrado"}, estado=404)
+			return Respuesta(type(self).trackids)
+		if "consultaresultado" in url:
+			return Respuesta({"trackId": "T-1", "codigo": 1, "estado": type(self).resultado, "mensajes": []})
 		if "consultadirectorio" in url:
 			return Respuesta(
 				[
@@ -131,12 +142,15 @@ class TestIntercambioECF(IntegrationTestCase):
 		).insert()
 		# Certificado del proveedor (otro contribuyente)
 		cls.llave_proveedor, cls.cert_proveedor = firma.cargar_certificado(certificado_de_prueba(), "prueba")
-		frappe.db.set_single_value("Configuracion DGII", "ambiente_ecf", "TesteCF")
+		config_temporal(cls, "Configuracion DGII", "ambiente_ecf", "TesteCF")
 
 	def setUp(self):
 		SesionCompleta.caida = False
 		SesionCompleta.llamadas = []
+		SesionCompleta.trackids = []
+		SesionCompleta.resultado = "Aceptado"
 		frappe.cache.delete_value(f"erpnext_rd:ecf_token:TesteCF:{RNC_EMPRESA}")
+		frappe.cache.delete_keys("erpnext_rd:ecf_directorio:")
 
 	# ------------------------------------------------------------ anulación
 
@@ -216,6 +230,47 @@ class TestIntercambioECF(IntegrationTestCase):
 		envio.reload()
 		self.assertEqual((envio.estado, envio.track_id), ("En proceso", "T-1"))
 
+	def test_consulta_sin_respuesta_avisa_una_vez(self):
+		"""Si la DGII no responde, el envío sigue «En proceso» con un solo aviso y sin comentarios."""
+		envio = self._envio("E310000000061", estado="En proceso")
+		envio.db_set("track_id", "T-9")
+		with (
+			dgii(),
+			patch.object(
+				emision.ClienteDGII,
+				"consultar_resultado",
+				side_effect=ErrorDGII("Servicio no disponible", 503),
+			),
+		):
+			emision.consultar_pendientes()
+			emision.consultar_pendientes()
+		envio.reload()
+		self.assertEqual(envio.estado, "En proceso")
+		self.assertIn("se vuelve a intentar", envio.mensajes)
+		self.assertFalse(
+			frappe.get_all("Comment", filters={"reference_name": envio.name, "comment_type": "Comment"})
+		)
+
+	def test_un_error_no_detiene_los_demas_ni_deja_cambios(self):
+		primero = self._envio("E310000000062", estado="Contingencia")
+		segundo = self._envio("E310000000063", estado="Contingencia")
+		for envio in (primero, segundo):
+			envio.db_set("proximo_intento", add_to_date(now_datetime(), minutes=-1))
+		original = emision.enviar_a_dgii
+
+		def falla_el_primero(envio, emisor=None):
+			if envio.name == primero.name:
+				envio.db_set("mensajes", "a medias")
+				raise RuntimeError("falla inesperada")
+			return original(envio, emisor)
+
+		with dgii(), patch.object(emision, "enviar_a_dgii", side_effect=falla_el_primero):
+			emision.reintentar_contingencia()
+		self.assertEqual(frappe.db.get_value("Envio ECF", primero.name, "estado"), "Contingencia")
+		self.assertNotEqual(frappe.db.get_value("Envio ECF", primero.name, "mensajes"), "a medias")
+		self.assertEqual(frappe.db.get_value("Envio ECF", segundo.name, "estado"), "En proceso")
+		self.assertTrue(frappe.db.exists("Error Log", {"reference_name": primero.name}))
+
 	def test_error_de_la_solicitud_no_es_contingencia(self):
 		envio = self._envio("E310000000051")
 
@@ -228,6 +283,73 @@ class TestIntercambioECF(IntegrationTestCase):
 		with patch("erpnext_rd.ecf.cliente.requests.Session", Rechaza):
 			emision.enviar_a_dgii(envio)
 		self.assertEqual(frappe.db.get_value("Envio ECF", envio.name, "estado"), "Error")
+
+	def test_contingencia_no_reenvia_lo_que_la_dgii_ya_tiene(self):
+		envio = self._envio("E310000000053", estado="Contingencia")
+		envio.db_set("proximo_intento", add_to_date(now_datetime(), minutes=-1))
+		SesionCompleta.trackids = [
+			{"trackId": "T-9", "estado": "Aceptado", "fechaRecepcion": "2026-12-01T10:00:00"}
+		]
+		with dgii():
+			emision.reintentar_contingencia()
+		envio.reload()
+		self.assertEqual((envio.estado, envio.track_id, envio.intentos), ("Aceptado", "T-9", 0))
+		urls = [u for m, u, _k in SesionCompleta.llamadas if m == "POST"]
+		self.assertFalse([u for u in urls if "facturaselectronicas" in u])
+
+	def test_contingencia_en_lotes_y_en_orden_de_firma(self):
+		viejo = self._envio("E310000000054", estado="Contingencia")
+		nuevo = self._envio("E310000000055", estado="Contingencia")
+		viejo.db_set("fecha_firma", add_to_date(now_datetime(), hours=-2))
+		for envio in (viejo, nuevo):
+			envio.db_set("proximo_intento", add_to_date(now_datetime(), minutes=-1))
+		with dgii(), patch.object(emision, "LOTE_CONTINGENCIA", 1):
+			emision.reintentar_contingencia()
+		self.assertEqual(frappe.db.get_value("Envio ECF", viejo.name, "estado"), "En proceso")
+		self.assertEqual(frappe.db.get_value("Envio ECF", nuevo.name, "estado"), "Contingencia")
+
+	def test_consulta_progresiva_con_parada(self):
+		envio = self._envio("E310000000056", estado="En proceso")
+		envio.db_set({"track_id": "T-1", "proximo_intento": add_to_date(now_datetime(), minutes=-1)})
+		SesionCompleta.resultado = "En proceso"
+		with dgii():
+			emision.consultar_pendientes()
+		envio.reload()
+		self.assertEqual(envio.intentos, 1)
+		self.assertGreater(envio.proximo_intento, add_to_date(now_datetime(), minutes=14))
+
+		# Todavía no toca: no se consulta
+		SesionCompleta.llamadas = []
+		with dgii():
+			emision.consultar_pendientes()
+		self.assertFalse([u for _m, u, _k in SesionCompleta.llamadas if "consultaresultado" in u])
+
+		# La última consulta permitida sin estado final detiene la tarea
+		envio.db_set(
+			{
+				"intentos": emision.MAXIMO_CONSULTAS - 1,
+				"proximo_intento": add_to_date(now_datetime(), minutes=-1),
+			}
+		)
+		with dgii():
+			emision.consultar_pendientes()
+		envio.reload()
+		self.assertEqual((envio.estado, envio.proximo_intento), ("En proceso", None))
+		self.assertIn("Consultar a la DGII", envio.mensajes)
+
+		# El botón vuelve a preguntar
+		SesionCompleta.resultado = "Aceptado"
+		with dgii():
+			self.assertEqual(emision.consultar(envio.name), "Aceptado")
+		envio.reload()
+		self.assertEqual((envio.intentos, envio.proximo_intento), (0, None))
+
+	def test_directorio_en_cache(self):
+		with dgii():
+			for encf in ("E310000000057", "E310000000058"):
+				emision.entregar_al_comprador(self._envio(encf, estado="Aceptado"))
+		consultas = [u for _m, u, _k in SesionCompleta.llamadas if "consultadirectorio" in u]
+		self.assertEqual(len(consultas), 1)
 
 	def test_entrega_al_comprador(self):
 		envio = self._envio("E310000000052", estado="Aceptado")
@@ -371,19 +493,17 @@ class TestIntercambioECF(IntegrationTestCase):
 		from erpnext_rd.tests.test_ecf import autoridad_de_prueba
 
 		ca = autoridad_de_prueba()
-		frappe.db.set_single_value(
+		config_temporal(
+			self,
 			"Configuracion DGII",
 			"certificados_autorizados_ecf",
 			ca[1].public_bytes(serialization.Encoding.PEM).decode(),
 		)
-		try:
-			autofirmado = ecf_del_proveedor(self.llave_proveedor, self.cert_proveedor, "E310000000082")
-			self.assertEqual(acuse(recepcion.recibir_ecf(autofirmado)), ("1", "2"))
-			llave, cert = firma.cargar_certificado(certificado_de_prueba(emisor=ca), "prueba")
-			emitido = ecf_del_proveedor(llave, cert, "E310000000083")
-			self.assertEqual(acuse(recepcion.recibir_ecf(emitido)), ("0", None))
-		finally:
-			frappe.db.set_single_value("Configuracion DGII", "certificados_autorizados_ecf", None)
+		autofirmado = ecf_del_proveedor(self.llave_proveedor, self.cert_proveedor, "E310000000082")
+		self.assertEqual(acuse(recepcion.recibir_ecf(autofirmado)), ("1", "2"))
+		llave, cert = firma.cargar_certificado(certificado_de_prueba(emisor=ca), "prueba")
+		emitido = ecf_del_proveedor(llave, cert, "E310000000083")
+		self.assertEqual(acuse(recepcion.recibir_ecf(emitido)), ("0", None))
 
 	# ------------------------------------------------------- set de pruebas
 

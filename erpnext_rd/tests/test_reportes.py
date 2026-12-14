@@ -7,6 +7,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import getdate, nowdate
 
 from erpnext_rd.dgii_reportes import datos, declaraciones, formatos
+from erpnext_rd.tests.utils import config_temporal
 
 EMPRESA = "_Test Reportes RD"
 ABBR = "TRRD"
@@ -47,7 +48,7 @@ class TestReportesDGII(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		frappe.db.set_single_value("Configuracion DGII", "aplicar_catalogo_cuentas", 1)
+		config_temporal(cls, "Configuracion DGII", "aplicar_catalogo_cuentas", 1)
 		frappe.get_doc(
 			{
 				"doctype": "Company",
@@ -882,8 +883,7 @@ class TestReportesDGII(IntegrationTestCase):
 			fila = datos._fila_606(pi, getdate("2026-11-01"), getdate("2026-11-30"))
 			self.assertIn("NCF no válido en la DGII", fila["_avisos"])
 
-			frappe.db.set_single_value("Configuracion DGII", "bloquear_ncf_invalido", 1)
-			self.addCleanup(frappe.db.set_single_value, "Configuracion DGII", "bloquear_ncf_invalido", 0)
+			config_temporal(self, "Configuracion DGII", "bloquear_ncf_invalido", 1)
 			with self.assertRaisesRegex(frappe.ValidationError, "B0100000902"):
 				pi.submit()
 

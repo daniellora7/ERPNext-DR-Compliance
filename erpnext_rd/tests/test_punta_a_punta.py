@@ -11,6 +11,7 @@ from frappe.utils import flt
 from erpnext_rd.dgii_reportes import declaraciones, formatos
 from erpnext_rd.nomina_rd import hrms_instalado
 from erpnext_rd.tests.test_empleado import cedula_valida
+from erpnext_rd.tests.utils import config_temporal
 
 EMPRESA = "_Test Punta a Punta RD"
 ABBR = "TPAP"
@@ -93,7 +94,7 @@ class TestPuntaAPunta(IntegrationTestCase):
 	@classmethod
 	def preparar(cls):
 		"""Registra el mes (también sirve para armar un sitio de demostración)."""
-		frappe.db.set_single_value("Configuracion DGII", "aplicar_catalogo_cuentas", 1)
+		config_temporal(cls, "Configuracion DGII", "aplicar_catalogo_cuentas", 1)
 		frappe.get_doc(
 			{
 				"doctype": "Company",

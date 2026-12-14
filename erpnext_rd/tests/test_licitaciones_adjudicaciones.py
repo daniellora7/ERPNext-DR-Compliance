@@ -12,7 +12,8 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import now_datetime
 
 from erpnext_rd.licitaciones import adjudicaciones, ofertas, procesos, proveedor
-from erpnext_rd.tests.test_licitaciones import EMPRESA, crear_empresa
+from erpnext_rd.licitaciones.api_dgcp import ErrorAPIDGCP
+from erpnext_rd.tests.test_licitaciones import EMPRESA, crear_empresa, solo_el_perfil_de_la_prueba
 from erpnext_rd.tests.test_licitaciones_ofertas import PROCESO, crear_proceso
 
 RPE_PROPIO, RPE_OTRO = "99001", "88002"
@@ -45,6 +46,9 @@ class TestAdjudicaciones(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.db.savepoint("adjudicaciones")
+		# Sin los perfiles ni las ofertas reales del sitio
+		self.solo_la_prueba = solo_el_perfil_de_la_prueba()
+		self.solo_la_prueba.start()
 		frappe.get_doc(
 			{
 				"doctype": proveedor.DOCTYPE,
@@ -62,6 +66,7 @@ class TestAdjudicaciones(IntegrationTestCase):
 	def tearDown(self):
 		self.commit.stop()
 		self.tasa.stop()
+		self.solo_la_prueba.stop()
 		frappe.db.rollback(save_point="adjudicaciones")
 		frappe.clear_document_cache(proveedor.DOCTYPE, EMPRESA)
 
@@ -115,6 +120,16 @@ class TestAdjudicaciones(IntegrationTestCase):
 		)
 		# Ya ganada: no se vuelve a seguir
 		self.assertEqual(adjudicaciones.seguidos(), [])
+
+	def test_un_proceso_que_falla_no_detiene_la_sincronizacion(self):
+		self._oferta(ofertas.PRESENTADA)
+
+		def api(ruta, **p):
+			raise ErrorAPIDGCP("Ha ocurrido un error al completar la consulta...")
+
+		with patch.object(adjudicaciones.api_dgcp, "consultar", side_effect=api):
+			self.assertEqual(adjudicaciones.seguir_adjudicaciones(), 0)
+		self.assertTrue(frappe.db.exists("Error Log", {"reference_name": PROCESO}))
 
 	def test_proceso_abierto_no_se_sigue(self):
 		self._oferta(ofertas.PRESENTADA, cierre_dias=5)

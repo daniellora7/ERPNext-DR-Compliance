@@ -8,13 +8,17 @@ Configuración DGII. Flujo:
 2. Recepción del e-CF: POST del XML firmado (multipart, campo `xml`, nombre RNC + e-NCF) → trackId.
    Las facturas de consumo (E32) menores al monto de la configuración van como resumen (RFCE) al
    servicio de recepción FC, que responde directamente el estado.
-3. Consulta del resultado por trackId (Aceptado, Aceptado condicional, Rechazado, En proceso).
+3. Consulta del resultado por trackId (Aceptado, Aceptado condicional, Rechazado, En proceso) y de
+   los trackIds de un e-NCF (para saber si la DGII ya lo recibió antes de reenviarlo).
 4. Anulación de rangos de e-NCF no usados (ANECF), copia de la aprobación comercial (ACECF) y consulta
    del directorio de receptores electrónicos (URLs de otro contribuyente).
 
 `ClienteReceptor` habla directamente con otro contribuyente (entrega del e-CF al comprador y de la
 aprobación comercial al emisor). Un servicio que no responde (5xx, 429, sin conexión) es contingencia:
 el envío se reintenta (ver `emision.reintentar_contingencia`).
+
+El directorio se guarda en caché (`HORAS_DIRECTORIO`), como piden los «Estándares de comportamiento
+esperado en la integración» de la DGII (noviembre de 2026): no se consulta por cada comprobante.
 """
 
 import json
@@ -29,6 +33,7 @@ from erpnext_rd.ecf import firma
 AMBIENTES = {"TesteCF": "testecf", "CerteCF": "certecf", "eCF": "ecf"}
 ECF = "https://ecf.dgii.gov.do/{ambiente}"
 FC = "https://fc.dgii.gov.do/{ambiente}"
+HORAS_DIRECTORIO = 24
 TIEMPO_ESPERA = 60
 
 
@@ -161,7 +166,17 @@ class ClienteDGII:
 	# --------------------------------------------------------------- consultas
 
 	def directorio(self, rnc: str) -> dict | None:
-		"""URLs del contribuyente si es receptor electrónico ({urlRecepcion, urlAceptacion, urlOpcional})."""
+		"""URLs del contribuyente si es receptor electrónico ({urlRecepcion, urlAceptacion, urlOpcional}).
+		La respuesta, también la de «no es receptor», queda en caché `HORAS_DIRECTORIO` horas."""
+		clave = f"erpnext_rd:ecf_directorio:{self.ambiente}:{rnc}"
+		guardado = frappe.cache.get_value(clave)
+		if guardado is not None:
+			return guardado or None
+		urls = self._consultar_directorio(rnc)
+		frappe.cache.set_value(clave, urls or {}, expires_in_sec=HORAS_DIRECTORIO * 3600)
+		return urls
+
+	def _consultar_directorio(self, rnc: str) -> dict | None:
 		r = self.sesion.get(
 			self._url(ECF, "/consultadirectorio/api/consultas/obtenerdirectorioporrnc"),
 			headers=self._autorizacion(),
@@ -183,6 +198,23 @@ class ClienteDGII:
 			timeout=TIEMPO_ESPERA,
 		)
 		return self._respuesta(r)
+
+	def consultar_trackids(self, encf: str) -> list[dict]:
+		"""TrackIds que la DGII tiene de un e-NCF de la empresa ([{trackId, estado, fechaRecepcion}]);
+		vacío si no lo recibió («No encontrado»)."""
+		r = self.sesion.get(
+			self._url(ECF, "/consultatrackids/api/trackids/consulta"),
+			headers=self._autorizacion(),
+			params={"rncemisor": self.rnc, "encf": encf},
+			timeout=TIEMPO_ESPERA,
+		)
+		if r.status_code == 404:
+			return []
+		datos = self._respuesta(r)
+		filas = datos if isinstance(datos, list) else [datos]
+		return [
+			f for f in filas if f and f.get("trackId") and str(f.get("estado")).lower() != "no encontrado"
+		]
 
 	def consultar_estado(
 		self, encf: str, rnc_comprador: str | None, codigo_seguridad: str, rnc_emisor: str | None = None

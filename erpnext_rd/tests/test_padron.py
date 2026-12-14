@@ -8,6 +8,7 @@ from frappe.tests import IntegrationTestCase, UnitTestCase
 from erpnext_rd.padron_rnc import padron
 from erpnext_rd.padron_rnc.doctype.contribuyente_dgii.contribuyente_dgii import INDICE_TEXTO, TABLA
 from erpnext_rd.padron_rnc.padron import parsear_linea
+from erpnext_rd.tests.utils import config_temporal
 
 VERSION = "Sat, 10 Oct 2026 07:02:47 GMT"
 VERSION_OTRO_SERVIDOR = "Sat, 10 Oct 2026 07:02:49 GMT"
@@ -95,8 +96,8 @@ class TestSincronizacionPadron(IntegrationTestCase):
 		self.addCleanup(self.commit.stop)
 		if not frappe.get_all("Contribuyente DGII", limit=1):
 			frappe.get_doc({"doctype": "Contribuyente DGII", "rnc": "101010632"}).insert()
-		frappe.db.set_single_value(
-			"Configuracion DGII", {"padron_version_dgii": VERSION, "padron_ultima_verificacion": None}
+		config_temporal(
+			self, "Configuracion DGII", {"padron_version_dgii": VERSION, "padron_ultima_verificacion": None}
 		)
 
 	def sincronizar(self, respuesta, **kwargs):

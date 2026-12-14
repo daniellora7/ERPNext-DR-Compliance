@@ -3,6 +3,10 @@
 
 from frappe.model.document import Document
 
+from erpnext_rd.navegacion import limpiar_menu
+
 
 class ConfiguracionDGII(Document):
-	pass
+	def on_update(self):
+		if self.has_value_changed("menu_todas_declaraciones"):
+			limpiar_menu()

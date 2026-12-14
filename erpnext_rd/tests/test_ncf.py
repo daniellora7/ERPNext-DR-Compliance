@@ -4,6 +4,7 @@ from frappe.utils import add_days, nowdate
 
 from erpnext_rd.dgii_fiscal.identificacion import validar_party
 from erpnext_rd.dgii_fiscal.ncf import tomar_siguiente_ncf
+from erpnext_rd.tests.utils import config_temporal
 
 EMPRESA = "_Test Empresa RD"
 
@@ -64,9 +65,7 @@ class TestSecuenciaNCF(IntegrationTestCase):
 	def test_estado_en_el_panel(self):
 		from erpnext_rd.rd_compliance.panel import secuencias
 
-		frappe.db.set_single_value(
-			"Configuracion DGII", {"porcentaje_alerta": 80, "dias_alerta_vencimiento": 30}
-		)
+		config_temporal(self, "Configuracion DGII", {"porcentaje_alerta": 80, "dias_alerta_vencimiento": 30})
 		crear_secuencia(tipo="B01", desde=1, hasta=100)
 		crear_secuencia(tipo="B02", desde=1, hasta=10, siguiente=10)
 		crear_secuencia(tipo="B14", desde=1, hasta=100, fecha_vencimiento=add_days(nowdate(), 10))
@@ -105,7 +104,7 @@ class TestIdentificacionParty(IntegrationTestCase):
 
 	def test_rnc_antiguo_existente_en_padron(self):
 		# RNC con dígito verificador que no cuadra pero registrado en la DGII
-		frappe.db.set_single_value("Configuracion DGII", "validar_contra_padron", 1)
+		config_temporal(self, "Configuracion DGII", "validar_contra_padron", 1)
 		frappe.get_doc({"doctype": "Contribuyente DGII", "rnc": "401007374", "razon_social": "_Test"}).insert(
 			ignore_permissions=True, ignore_if_duplicate=True
 		)

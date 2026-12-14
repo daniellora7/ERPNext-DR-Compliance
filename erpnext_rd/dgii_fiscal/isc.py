@@ -172,12 +172,15 @@ def tasas() -> list[frappe._dict]:
 	)
 
 
-def tasa(categoria: str, fecha=None, presentacion: str | None = None) -> frappe._dict | None:
-	"""La tasa vigente en `fecha` (la de inicio más reciente si se superponen)."""
+def tasa(
+	categoria: str, fecha=None, presentacion: str | None = None, tabla: list | None = None
+) -> frappe._dict | None:
+	"""La tasa vigente en `fecha` (la de inicio más reciente si se superponen). `tabla`: las `tasas()`
+	ya leídas, para no consultarlas en cada línea de una factura."""
 	fecha = getdate(fecha or today())
 	vigentes = [
 		t
-		for t in tasas()
+		for t in (tabla if tabla is not None else tasas())
 		if t.categoria == categoria
 		and (not presentacion or t.presentacion == presentacion)
 		and (not t.desde or getdate(t.desde) <= fecha)
@@ -220,24 +223,32 @@ def cuenta_isc(company: str) -> str | None:
 # ---------------------------------------------------------------------- cálculo
 
 
-def isc_unitario(company: str, item_code: str, fecha=None, tasa_itbis: float = 0) -> frappe._dict | None:
+def isc_unitario(
+	company: str,
+	item_code: str,
+	fecha=None,
+	tasa_itbis: float = 0,
+	categorias: set[str] | None = None,
+	tabla: list | None = None,
+) -> frappe._dict | None:
 	"""ISC de una unidad de inventario del artículo (moneda de la empresa), o la tasa si es un servicio.
 
 	None si la empresa no cobra el ISC de ese artículo (sin categoría, categoría que no está en su
 	perfil o bien importado). Lanza un error si falta la tasa vigente o un dato del artículo.
-	`tasa_itbis` solo se usa con la base neta del ad valorem.
+	`tasa_itbis` solo se usa con la base neta del ad valorem. `categorias` (las de la empresa) y `tabla`
+	(las tasas) se pasan ya leídas cuando se calculan todas las líneas de una factura.
 	"""
 	articulo = frappe.get_cached_value("Item", item_code, CAMPOS_ARTICULO, as_dict=True)
 	if not articulo or not articulo.rd_isc_categoria:
 		return None
 	categoria = articulo.rd_isc_categoria
-	if categoria not in categorias_de(company):
+	if categoria not in (categorias if categorias is not None else categorias_de(company)):
 		return None
 	if categoria in BIENES and articulo.rd_isc_origen == IMPORTADO:
 		return None
 
 	presentacion = PRESENTACIONES.get(cint(articulo.rd_isc_cigarrillos)) if categoria == TABACO else None
-	t = tasa(categoria, fecha, presentacion)
+	t = tasa(categoria, fecha, presentacion, tabla)
 	if not t:
 		frappe.throw(
 			_("No hay tasa del ISC de {0} vigente al {1}. Regístrela en Configuración DGII.").format(
@@ -332,10 +343,12 @@ def aplicar(doc, method=None):
 		doc.append_taxes_from_master()
 	fecha = doc.get("posting_date") or today()
 	tasa_cambio = flt(doc.get("conversion_rate")) or 1
+	# Categorías y tasas una sola vez por factura, no en cada línea
+	tabla = tasas() if categorias else []
 	hay_bienes = hay_servicios = False
 	for item in doc.items:
 		datos = (
-			isc_unitario(doc.company, item.item_code, fecha, _tasa_itbis(doc, item))
+			isc_unitario(doc.company, item.item_code, fecha, _tasa_itbis(doc, item), categorias, tabla)
 			if item.item_code
 			else None
 		)

@@ -15,6 +15,8 @@ del sitio comparten las rutas: se distinguen por el RNC del comprador o del emis
 
 import json
 import secrets
+import time
+from functools import wraps
 
 import frappe
 from frappe import _
@@ -142,10 +144,40 @@ def _limitado(servicio, limite: int):
 	)
 
 
+# Peticiones por minuto de todas las IP juntas a cada ruta sin token (semilla y validación del certificado).
+TOPE_TOTAL_AUTENTICACION = 300
+
+
+def _minuto() -> int:
+	return int(time.time()) // 60
+
+
+def _con_tope_total(servicio):
+	"""Tope de peticiones por minuto sin importar la IP. Frappe toma la IP del primer valor de
+	X-Forwarded-For, que el cliente controla detrás del nginx de frappe_docker: rotándolo, el límite por
+	IP no detiene a nadie, y cada validación del certificado cuesta CPU (firma y cadena X.509)."""
+
+	@wraps(servicio)
+	def envoltura():
+		if not frappe.request:
+			return servicio()
+		clave = frappe.cache.make_key(f"erpnext_rd:receptor:total:{servicio.__name__}:{_minuto()}")
+		frappe.cache.set(clave, 0, ex=120, nx=True)  # nosemgrep: frappe-cache-breaks-multitenancy
+		if frappe.cache.incrby(clave, 1) > TOPE_TOTAL_AUTENTICACION:
+			frappe.throw(_("Demasiadas peticiones; intente en un minuto"), frappe.RateLimitExceededError)
+		return servicio()
+
+	return envoltura
+
+
 # Peticiones por IP y minuto. Un proveedor grande puede entregar muchos e-CF seguidos con un solo token.
+# El límite por IP va primero: una IP bloqueada no gasta el tope total.
 RUTAS = {
-	"fe/autenticacion/api/semilla": ("GET", _limitado(semilla, 30)),
-	"fe/autenticacion/api/validacioncertificado": ("POST", _limitado(validar_certificado, 30)),
+	"fe/autenticacion/api/semilla": ("GET", _limitado(_con_tope_total(semilla), 30)),
+	"fe/autenticacion/api/validacioncertificado": (
+		"POST",
+		_limitado(_con_tope_total(validar_certificado), 30),
+	),
 	"fe/recepcion/api/ecf": ("POST", _limitado(recibir_ecf, 300)),
 	"fe/aprobacioncomercial/api/ecf": ("POST", _limitado(recibir_aprobacion, 300)),
 }

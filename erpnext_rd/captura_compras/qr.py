@@ -21,6 +21,7 @@ from erpnext_rd.dgii_fiscal import consulta_ncf
 from erpnext_rd.dgii_fiscal.validaciones import limpiar_identificacion
 from erpnext_rd.ecf.cliente import ClienteDGII, ErrorDGII
 from erpnext_rd.ecf.emision import EMISOR, rnc_empresa
+from erpnext_rd.utils import fecha_dma
 
 HOSTS = {"ecf.dgii.gov.do": "ConsultaTimbre", "fc.dgii.gov.do": "ConsultaTimbreFC"}
 ESTADOS_DGII = (
@@ -33,22 +34,11 @@ _ENCF = re.compile(r"\bE\d{12}\b")
 _MONTO = r"(?:RD\$|\$)?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})|\d+\.\d{2})"
 
 
-def _fecha(texto: str | None):
-	"""dd-mm-aaaa (o con /) -> fecha."""
-	if not texto:
-		return None
-	try:
-		dia, mes, anio = re.split(r"[-/]", texto.strip())
-		return getdate(f"{anio}-{mes}-{dia}")
-	except ValueError:
-		return None
-
-
 def _fecha_hora(texto: str | None):
 	if not texto:
 		return None
 	fecha, _sep, hora = texto.strip().partition(" ")
-	dia = _fecha(fecha)
+	dia = fecha_dma(fecha)
 	try:
 		return get_datetime(f"{dia} {hora}") if dia and hora else None
 	except Exception:
@@ -67,7 +57,7 @@ def leer_url(url: str) -> dict:
 		"rnc_emisor": limpiar_identificacion(p.get("rncemisor")),
 		"rnc_comprador": limpiar_identificacion(p.get("rnccomprador")) or None,
 		"encf": (p.get("encf") or "").upper(),
-		"fecha_emision": _fecha(p.get("fechaemision")),
+		"fecha_emision": fecha_dma(p.get("fechaemision")),
 		"monto_total": flt(p.get("montototal")),
 		"fecha_firma": _fecha_hora(p.get("fechafirma")),
 		"codigo_seguridad": p.get("codigoseguridad"),
@@ -112,7 +102,7 @@ def leer_texto(texto: str, rnc_comprador: str | None = None) -> dict:
 	for campo, patron in patrones.items():
 		if m := re.search(patron, texto, re.I):
 			datos[campo] = m.group(1)
-	datos["fecha_emision"] = _fecha(datos.get("fecha_emision"))
+	datos["fecha_emision"] = fecha_dma(datos.get("fecha_emision"))
 	datos["fecha_firma"] = _fecha_hora(datos.get("fecha_firma"))
 
 	def montos(patron):

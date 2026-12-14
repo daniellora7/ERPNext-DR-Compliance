@@ -66,7 +66,6 @@
 						:subtitulo="SUBTITULOS[f.formato]"
 						:vence="f.vence"
 						:valor="formatoNumero(f.registros)"
-						:etiqueta-valor="f.registros === 1 ? __('registro en el TXT') : __('registros en el TXT')"
 						:detalle="detalleFormato(f)"
 						:enlace="rutaReporte(f.reporte, filtros)"
 					/>
@@ -77,14 +76,11 @@
 						:vence="r.it1.vence"
 						:valor="formatoMoneda(r.it1.total_a_pagar)"
 						:etiqueta-valor="__('Total a pagar')"
-						:detalle="[
-							{ label: __('ITBIS facturado'), valor: formatoMoneda(r.it1.itbis_facturado) },
-							{ label: __('ITBIS deducible'), valor: formatoMoneda(r.it1.itbis_deducible) },
-							{ label: __('ITBIS retenido a terceros'), valor: formatoMoneda(r.it1.itbis_retenido_a_terceros) },
-							...(r.it1.nuevo_saldo_favor
+						:detalle="
+							r.it1.nuevo_saldo_favor
 								? [{ label: __('Saldo a favor'), valor: formatoMoneda(r.it1.nuevo_saldo_favor), clase: 'text-ink-green-6' }]
-								: []),
-						]"
+								: []
+						"
 						:enlace="rutaReporte('Resumen IT-1 DGII', filtros)"
 						:texto-enlace="__('Abrir resumen')"
 					/>
@@ -95,7 +91,6 @@
 						:vence="r.ir17.total_isr ? r.ir17.vence : null"
 						:valor="formatoMoneda(r.ir17.total_isr)"
 						:etiqueta-valor="r.ir17.total_isr ? __('ISR retenido') : __('Sin retenciones: no hay que presentarlo')"
-						:detalle="r.ir17.grupos.map((g) => ({ label: g.concepto, valor: formatoMoneda(g.isr) }))"
 						:enlace="rutaReporte('Resumen IR-17 DGII', filtros)"
 						:texto-enlace="__('Abrir resumen')"
 					/>
@@ -105,23 +100,13 @@
 						:subtitulo="__('Últimos 30 días')"
 						:valor="formatoNumero(r.ecf.aceptados)"
 						:etiqueta-valor="__('aceptados por la DGII')"
-						:detalle="[
-							{
-								label: __('Rechazados o con error'),
-								valor: formatoNumero(r.ecf.rechazados),
-								clase: r.ecf.rechazados ? 'text-ink-red-6' : 'text-ink-gray-8',
-							},
-							{
-								label: __('En contingencia'),
-								valor: formatoNumero(r.ecf.contingencia),
-								clase: r.ecf.contingencia ? 'text-ink-amber-8' : 'text-ink-gray-8',
-							},
-							{
-								label: __('Facturas sin e-CF'),
-								valor: formatoNumero(r.ecf.sin_emitir),
-								clase: r.ecf.sin_emitir ? 'text-ink-amber-8' : 'text-ink-gray-8',
-							},
-						]"
+						:detalle="
+							pendientes([
+								[__('Rechazados o con error'), r.ecf.rechazados, 'text-ink-red-6'],
+								[__('En contingencia'), r.ecf.contingencia],
+								[__('Facturas sin e-CF'), r.ecf.sin_emitir],
+							])
+						"
 						:enlace="RUTA_MONITOR"
 						:texto-enlace="__('Abrir monitor')"
 					/>
@@ -160,18 +145,14 @@
 						:href="rutaDocumento('Secuencia NCF', 'new')"
 					/>
 				</div>
-				<div v-else class="divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2 bg-surface-base">
-					<div
+				<Lista v-else :columnas="COLUMNAS_SECUENCIA">
+					<ListRow
 						v-for="s in r.secuencias"
 						:key="s.name"
-						class="grid grid-cols-[4rem_1fr] items-center gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[4rem_1fr_9rem_8rem]"
+						:href="rutaDocumento('Secuencia NCF', s.name)"
+						class="gap-y-2 py-3"
 					>
-						<a
-							:href="rutaDocumento('Secuencia NCF', s.name)"
-							class="text-base-medium text-ink-gray-8 hover:underline"
-						>
-							{{ s.tipo_comprobante }}
-						</a>
+						<span class="text-base-medium text-ink-gray-8">{{ s.tipo_comprobante }}</span>
 						<Progress :value="s.usado" size="md" hint>
 							<template #hint>
 								<span class="text-sm tabular-nums text-ink-gray-5">
@@ -189,8 +170,8 @@
 								:label="ESTADOS[s.estado].label"
 							/>
 						</div>
-					</div>
-				</div>
+					</ListRow>
+				</Lista>
 			</section>
 
 			<section v-if="lic">
@@ -213,23 +194,27 @@
 				</div>
 
 				<div class="grid gap-4 lg:grid-cols-2">
-					<div class="rounded-6 border border-outline-gray-2 bg-surface-base">
-						<h3 class="border-b border-outline-gray-1 px-4 py-2.5 text-base-medium text-ink-gray-8">
-							{{ __("Ofertas en curso") }}
-							<span class="text-ink-gray-5">· {{ formatoNumero(lic.total_ofertas) }}</span>
-						</h3>
-						<p v-if="!lic.ofertas.length" class="px-4 py-3 text-p-sm text-ink-gray-5">
-							{{ __("Sin ofertas en curso. Cree una desde el proceso de compra con «Crear oferta».") }}
-						</p>
-						<div v-else class="divide-y divide-outline-gray-1">
-							<div v-for="o in lic.ofertas" :key="o.oportunidad" class="space-y-1 px-4 py-2.5">
+					<Lista>
+						<template #encabezado>
+							<h3 class="border-b border-outline-gray-1 px-4 py-2.5 text-base-medium text-ink-gray-8">
+								{{ __("Ofertas en curso") }}
+								<span class="text-ink-gray-5">· {{ formatoNumero(lic.total_ofertas) }}</span>
+							</h3>
+							<p v-if="!lic.ofertas.length" class="px-4 py-3 text-p-sm text-ink-gray-5">
+								{{ __("Sin ofertas en curso. Cree una desde el proceso de compra con «Crear oferta».") }}
+							</p>
+						</template>
+						<ListRow
+							v-for="o in lic.ofertas"
+							:key="o.oportunidad"
+							:href="rutaDocumento('Opportunity', o.oportunidad)"
+							class="py-2.5"
+						>
+							<div class="min-w-0 space-y-1">
 								<div class="flex items-baseline justify-between gap-3">
-									<a
-										:href="rutaDocumento('Opportunity', o.oportunidad)"
-										class="line-clamp-1 text-base-medium text-ink-gray-8 hover:underline"
-									>
+									<span class="line-clamp-1 text-base-medium text-ink-gray-8">
 										{{ o.titulo || o.oportunidad }}
-									</a>
+									</span>
 									<Badge
 										variant="subtle"
 										class="shrink-0"
@@ -250,56 +235,57 @@
 									</span>
 								</div>
 							</div>
-						</div>
-					</div>
+						</ListRow>
+					</Lista>
 
-					<div class="rounded-6 border border-outline-gray-2 bg-surface-base">
-						<h3 class="border-b border-outline-gray-1 px-4 py-2.5 text-base-medium text-ink-gray-8">
-							{{ __("Procesos nuevos de sus rubros") }}
-							<span class="text-ink-gray-5">· {{ formatoNumero(lic.total_nuevos) }}</span>
-						</h3>
-						<p v-if="!lic.nuevos.length" class="px-4 py-3 text-p-sm text-ink-gray-5">
-							{{ __("Sin procesos nuevos en los últimos 7 días.") }}
-						</p>
-						<div v-else class="divide-y divide-outline-gray-1">
-							<div v-for="p in lic.nuevos" :key="p.name" class="space-y-1 px-4 py-2.5">
-								<a
-									:href="rutaDocumento('Proceso Compra DGCP', p.name)"
-									class="line-clamp-1 text-base-medium text-ink-gray-8 hover:underline"
-								>
-									{{ p.titulo || p.name }}
-								</a>
+					<Lista>
+						<template #encabezado>
+							<h3 class="border-b border-outline-gray-1 px-4 py-2.5 text-base-medium text-ink-gray-8">
+								{{ __("Procesos nuevos de sus rubros") }}
+								<span class="text-ink-gray-5">· {{ formatoNumero(lic.total_nuevos) }}</span>
+							</h3>
+							<p v-if="!lic.nuevos.length" class="px-4 py-3 text-p-sm text-ink-gray-5">
+								{{ __("Sin procesos nuevos en los últimos 7 días.") }}
+							</p>
+						</template>
+						<ListRow
+							v-for="p in lic.nuevos"
+							:key="p.name"
+							:href="rutaDocumento('Proceso Compra DGCP', p.name)"
+							class="py-2.5"
+						>
+							<div class="min-w-0 space-y-1">
+								<span class="line-clamp-1 text-base-medium text-ink-gray-8">{{ p.titulo || p.name }}</span>
 								<div class="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-ink-gray-5">
 									<span>{{ p.institucion }}</span>
 									<span v-if="p.monto" class="tabular-nums">{{ formatoMonedaDe(p.monto, p.moneda) }}</span>
 									<span v-if="p.cierre">{{ __("Cierra {0}", [formatoFecha(p.cierre)]) }}</span>
 								</div>
 							</div>
-						</div>
-					</div>
+						</ListRow>
+					</Lista>
 				</div>
 
-				<div
-					v-if="lic.garantias.length"
-					class="mt-4 divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2 bg-surface-base"
-				>
-					<h3 class="px-4 py-2.5 text-base-medium text-ink-gray-8">{{ __("Garantías que vencen pronto") }}</h3>
-					<div
+				<Lista v-if="lic.garantias.length" class="mt-4">
+					<template #encabezado>
+						<h3 class="border-b border-outline-gray-1 px-4 py-2.5 text-base-medium text-ink-gray-8">
+							{{ __("Garantías que vencen pronto") }}
+						</h3>
+					</template>
+					<ListRow
 						v-for="(g, i) in lic.garantias"
 						:key="i"
-						class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5"
+						:href="rutaDocumento('Opportunity', g.oportunidad)"
+						class="py-2.5"
 					>
-						<a
-							:href="rutaDocumento('Opportunity', g.oportunidad)"
-							class="text-base-medium text-ink-gray-8 hover:underline"
-						>
-							{{ g.oportunidad }}
-						</a>
-						<span class="text-sm text-ink-gray-6">{{ g.tipo }}{{ g.emisor ? ` · ${g.emisor}` : "" }}</span>
-						<span class="text-sm tabular-nums text-ink-gray-6">{{ formatoMonedaDe(g.monto, g.moneda) }}</span>
-						<span class="text-sm text-ink-amber-8">{{ __("Vence {0}", [formatoFecha(g.vence)]) }}</span>
-					</div>
-				</div>
+						<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+							<span class="text-base-medium text-ink-gray-8">{{ g.oportunidad }}</span>
+							<span class="text-sm text-ink-gray-6">{{ g.tipo }}{{ g.emisor ? ` · ${g.emisor}` : "" }}</span>
+							<span class="text-sm tabular-nums text-ink-gray-6">{{ formatoMonedaDe(g.monto, g.moneda) }}</span>
+							<span class="text-sm text-ink-amber-8">{{ __("Vence {0}", [formatoFecha(g.vence)]) }}</span>
+						</div>
+					</ListRow>
+				</Lista>
 
 				<p class="mt-2 text-sm text-ink-gray-5">
 					{{
@@ -328,25 +314,25 @@
 					<span class="lucide-circle-check size-4 text-ink-green-6" />
 					{{ __("Sin observaciones en el período.") }}
 				</div>
-				<div v-else class="divide-y divide-outline-gray-1 rounded-6 border border-outline-gray-2 bg-surface-base">
-					<div
+				<Lista v-else>
+					<ListRow
 						v-for="(a, i) in r.avisos.lista"
 						:key="i"
-						class="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-2.5"
+						:href="rutaDocumento(a.doctype, a.documento)"
+						class="py-2.5"
 					>
-						<Badge variant="outline" theme="gray" :label="a.formato" />
-						<a
-							:href="rutaDocumento(a.doctype, a.documento)"
-							class="text-base-medium text-ink-gray-8 hover:underline"
-						>
-							{{ a.documento }}
-						</a>
-						<span class="text-p-sm text-ink-amber-8">{{ a.aviso }}</span>
-					</div>
-					<div v-if="r.avisos.total > r.avisos.lista.length" class="px-4 py-2.5 text-sm text-ink-gray-5">
-						{{ __("Mostrando {0} de {1}. Vea el resto en cada reporte.", [r.avisos.lista.length, r.avisos.total]) }}
-					</div>
-				</div>
+						<div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+							<Badge variant="outline" theme="gray" :label="a.formato" />
+							<span class="text-base-medium text-ink-gray-8">{{ a.documento }}</span>
+							<span class="text-p-sm text-ink-amber-8">{{ a.aviso }}</span>
+						</div>
+					</ListRow>
+					<template v-if="r.avisos.total > r.avisos.lista.length" #pie>
+						<p class="border-t border-outline-gray-1 px-4 py-2.5 text-sm text-ink-gray-5">
+							{{ __("Mostrando {0} de {1}. Vea el resto en cada reporte.", [r.avisos.lista.length, r.avisos.total]) }}
+						</p>
+					</template>
+				</Lista>
 			</section>
 
 			<footer class="flex flex-wrap gap-x-4 gap-y-1 border-t border-outline-gray-1 pt-4 text-sm text-ink-gray-5">
@@ -379,7 +365,9 @@ import {
 	Skeleton,
 	useCall,
 } from "frappe-ui"
+import { ListRow } from "frappe-ui/list"
 
+import Lista from "@/components/Lista.vue"
 import Tarjeta from "@/components/Tarjeta.vue"
 import { __ } from "@/translation"
 import {
@@ -406,38 +394,33 @@ function rutaRecibidos(filtros) {
 const detalleCompras = computed(() => {
 	const c = r.value?.compras
 	if (!c) return []
-	const filas = [
-		{
-			label: __("Facturas en borrador por revisar"),
-			valor: formatoNumero(c.en_borrador),
-			clase: c.en_borrador ? "text-ink-amber-8" : "text-ink-gray-8",
-		},
-		{
-			label: __("Aprobaciones comerciales pendientes"),
-			valor: formatoNumero(c.por_aprobar),
-			clase: c.por_aprobar ? "text-ink-amber-8" : "text-ink-gray-8",
-		},
-		{
-			label: __("Errores al crear la factura"),
-			valor: formatoNumero(c.con_error),
-			clase: c.con_error ? "text-ink-red-6" : "text-ink-gray-8",
-		},
-	]
-	if (c.capturas !== null) {
-		filas.push({
-			label: __("Capturas del celular sin factura"),
-			valor: formatoNumero(c.capturas),
-			clase: c.capturas ? "text-ink-amber-8" : "text-ink-gray-8",
-		})
-	}
-	return filas
+	return pendientes([
+		[__("Facturas en borrador por revisar"), c.en_borrador],
+		[__("Aprobaciones comerciales pendientes"), c.por_aprobar],
+		[__("Errores al crear la factura"), c.con_error, "text-ink-red-6"],
+		[__("Capturas del celular sin factura"), c.capturas],
+	])
 })
+
+// La tarjeta es una vista rápida: solo muestra lo que pide acción (contadores mayores que cero).
+// Los montos y desgloses quedan en el reporte de cada tarjeta.
+function pendientes(filas) {
+	return filas
+		.filter(([, n]) => n > 0)
+		.map(([label, n, clase = "text-ink-amber-8"]) => ({ label, valor: formatoNumero(n), clase }))
+}
 
 const SUBTITULOS = {
 	606: __("Compras"),
 	607: __("Ventas"),
 	608: __("Anulados"),
 	609: __("Pagos al exterior"),
+}
+
+// Secuencias: tipo y uso en el celular; vencimiento y estado en otra línea, o en columnas desde sm
+const COLUMNAS_SECUENCIA = {
+	base: ["4rem", "minmax(0,1fr)"],
+	sm: ["4rem", "minmax(0,1fr)", "9rem", "8rem"],
 }
 
 const ESTADOS = {
@@ -495,14 +478,7 @@ const opcionesAnio = computed(() => {
 })
 
 function detalleFormato(f) {
-	const detalle = []
-	if (f.monto !== null) detalle.push({ label: __("Monto"), valor: formatoMoneda(f.monto) })
-	detalle.push({
-		label: __("Con observaciones"),
-		valor: formatoNumero(f.con_avisos),
-		clase: f.con_avisos ? "text-ink-amber-8" : "text-ink-gray-8",
-	})
-	return detalle
+	return pendientes([[__("Con observaciones"), f.con_avisos]])
 }
 
 // Avisos que requieren acción, de más a menos grave

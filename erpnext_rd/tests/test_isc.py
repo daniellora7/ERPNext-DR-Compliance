@@ -9,6 +9,7 @@ from erpnext_rd.ecf import datos as datos_ecf
 from erpnext_rd.ecf import esquemas, firma
 from erpnext_rd.rd_compliance import perfil, recordatorios
 from erpnext_rd.tests.test_ecf import certificado_de_prueba
+from erpnext_rd.tests.utils import config_temporal
 
 EMPRESA = "_Test ISC RD"
 RNC_EMPRESA = "101543231"
@@ -62,7 +63,7 @@ class TestISC(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		frappe.db.set_single_value("Configuracion DGII", "aplicar_catalogo_cuentas", 1)
+		config_temporal(cls, "Configuracion DGII", "aplicar_catalogo_cuentas", 1)
 		if not frappe.db.exists("Company", EMPRESA):
 			frappe.get_doc(
 				{

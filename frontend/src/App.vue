@@ -50,6 +50,7 @@
 					</SidebarHeader>
 
 					<div class="flex-1 overflow-y-auto px-2 py-2">
+						<template v-if="!soloLicitaciones">
 						<SidebarItem :label="__('Panel')" icon="lucide-layout-dashboard" route="/" />
 
 						<SidebarItem :label="__('Monitor de e-CF')" icon="lucide-activity" :route="{ name: 'Ecf' }" />
@@ -92,6 +93,19 @@
 							icon="lucide-file-text"
 							:href="rutaReporte(r.reporte)"
 						/>
+						</template>
+
+						<SidebarLabel>{{ __("Licitaciones del Estado") }}</SidebarLabel>
+						<SidebarItem
+							:label="__('Buscar licitaciones')"
+							icon="lucide-search"
+							:route="{ name: 'Licitaciones' }"
+						/>
+						<SidebarItem
+							:label="__('Procesos de compra')"
+							icon="lucide-landmark"
+							:href="rutaDocumento('Proceso Compra DGCP')"
+						/>
 					</div>
 
 					<div class="px-2 pb-2">
@@ -123,6 +137,7 @@ import { embebido, rutaDocumento, rutaReporte } from "@/utils"
 
 const conPortal = Boolean(window.portal)
 const soloPortal = Boolean(window.solo_portal && !window.solo_escanear)
+const soloLicitaciones = Boolean(window.solo_licitaciones)
 
 const pestanas = [
 	{ label: __("Escanear"), icono: "lucide-scan-qr-code", ruta: "Escanear" },

@@ -33,3 +33,14 @@ def antes_de_tests():
 		}
 	)
 	frappe.db.commit()  # nosemgrep
+
+
+def config_temporal(caso, doctype: str, campo_o_valores: str | dict, valor=None):
+	"""Como `frappe.db.set_single_value`, pero devuelve los valores anteriores al terminar la prueba
+	(o la clase, si `caso` es la clase de prueba). Las pruebas corren en sitios con datos reales: un
+	commit del código probado no debe dejar cambiada su configuración."""
+	valores = campo_o_valores if isinstance(campo_o_valores, dict) else {campo_o_valores: valor}
+	anteriores = {campo: frappe.db.get_single_value(doctype, campo) for campo in valores}
+	limpiar = caso.addClassCleanup if isinstance(caso, type) else caso.addCleanup
+	limpiar(frappe.db.set_single_value, doctype, anteriores)
+	frappe.db.set_single_value(doctype, valores)

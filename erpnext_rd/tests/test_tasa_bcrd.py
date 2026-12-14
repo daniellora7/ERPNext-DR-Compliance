@@ -6,6 +6,7 @@ import frappe
 from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from erpnext_rd.dgii_fiscal import tasa_bcrd
+from erpnext_rd.tests.utils import config_temporal
 
 VERSION = "Thu, 15 Oct 2026 22:08:00 GMT"
 
@@ -76,7 +77,8 @@ class TestRegistroTasa(IntegrationTestCase):
 		for moneda in ("USD", "DOP"):
 			if not frappe.db.exists("Currency", moneda):
 				frappe.get_doc({"doctype": "Currency", "currency_name": moneda, "enabled": 1}).insert()
-		frappe.db.set_single_value(
+		config_temporal(
+			self,
 			"Configuracion DGII",
 			{
 				"tasa_bcrd_activa": 1,
@@ -131,7 +133,7 @@ class TestRegistroTasa(IntegrationTestCase):
 			self.assertIsNone(tasa_bcrd.actualizar_tasa())
 
 	def test_compra_en_ventas_venta_en_compras(self):
-		frappe.db.set_single_value("Configuracion DGII", "tasa_bcrd_tipo", tasa_bcrd.SEPARADA)
+		config_temporal(self, "Configuracion DGII", "tasa_bcrd_tipo", tasa_bcrd.SEPARADA)
 		with (
 			patch.object(tasa_bcrd.requests, "get", return_value=respuesta(200, excel_bcrd(), VERSION)),
 			patch.object(tasa_bcrd, "hay_empresas_en_pesos", return_value=True),
@@ -141,7 +143,7 @@ class TestRegistroTasa(IntegrationTestCase):
 		self.assertEqual(self.tasa_erpnext("2026-10-15", "for_buying"), 61.7717)
 
 	def test_desactivada_no_descarga(self):
-		frappe.db.set_single_value("Configuracion DGII", "tasa_bcrd_activa", 0)
+		config_temporal(self, "Configuracion DGII", "tasa_bcrd_activa", 0)
 		with patch.object(tasa_bcrd.requests, "get") as get:
 			self.assertIsNone(tasa_bcrd.actualizar_tasa())
 		get.assert_not_called()

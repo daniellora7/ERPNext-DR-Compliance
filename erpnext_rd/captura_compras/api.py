@@ -13,6 +13,7 @@ from erpnext_rd.dgii_fiscal.ncf import es_empresa_rd
 from erpnext_rd.dgii_fiscal.validaciones import limpiar_identificacion
 from erpnext_rd.ecf.emision import leer_xml, rnc_empresa
 from erpnext_rd.padron_rnc.padron import buscar_por_palabras
+from erpnext_rd.utils import archivo_subido
 
 CAPTURA = convertir.CAPTURA
 ROL = "Captura Compras RD"
@@ -155,7 +156,7 @@ def crear(
 				"monto_total": flt(monto_total) or None,
 			}
 		)
-	archivo = _archivo(file_url) if file_url else None
+	archivo = archivo_subido(file_url) if file_url else None
 	if archivo:
 		doc.archivo = archivo.file_url
 		doc.origen = "PDF" if archivo.file_url.lower().endswith(".pdf") else "Foto"
@@ -166,17 +167,6 @@ def crear(
 	doc.insert()
 	# Frappe adjunta el archivo del campo «archivo» al guardar la captura
 	return _resumen(doc)
-
-
-def _archivo(file_url: str):
-	"""El archivo que el usuario acaba de subir (suyo y sin adjuntar a otro documento)."""
-	nombre = frappe.db.get_value(
-		"File",
-		{"file_url": file_url, "owner": frappe.session.user, "attached_to_name": ("is", "not set")},
-	)
-	if not nombre:
-		frappe.throw(_("No se encontró el archivo subido."))
-	return frappe.get_doc("File", nombre)
 
 
 def _datos_del_pdf(doc, contenido: bytes):

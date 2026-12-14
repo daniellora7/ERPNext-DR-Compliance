@@ -1,8 +1,11 @@
 """Sidebars de la app y la entrada de Nómina RD en el dock de Frappe HR."""
 
 import frappe
+from frappe.utils import cint
 
+from erpnext_rd.dgii_fiscal.regimenes import empresa_zona_franca
 from erpnext_rd.nomina_rd import hrms_instalado
+from erpnext_rd.rd_compliance import perfil
 
 # Sidebar de la Nómina RD (nomina_rd/sidebar): vive en el dock de Frappe HR, no en RD Compliance
 SIDEBAR_NOMINA = "Nomina RD"
@@ -114,3 +117,58 @@ def _destino(fila) -> dict:
 
 def _es_fila_nomina(fila) -> bool:
 	return fila.get("link_type") == "Sidebar" and fila.get("link_to") == SIDEBAR_NOMINA
+
+
+# Declaraciones que no presenta toda empresa: destino del enlace en el sidebar → ¿la presenta la empresa?
+# Las demás (606, 607, 608, 609, IT-1, IR-17 y anticipos) las presenta toda empresa del régimen ordinario.
+def _declara_isc(company: str) -> bool:
+	p = perfil.perfil(company)
+	return any(cint(p.get(campo)) for campo in perfil.CAMPOS_ISC)
+
+
+def _declara_dior(company: str) -> bool:
+	return bool(cint(perfil.perfil(company).partes_relacionadas))
+
+
+SIDEBAR_RD = "RD Compliance"
+DECLARACIONES_SEGUN_PERFIL = {
+	"Resumen ISC DGII": _declara_isc,
+	"Cuadre Fiscal IR2": perfil.declara_ir2,
+	"Estados Financieros IR-2 DGII": perfil.declara_ir2,
+	"Cuadre Fiscal IR1": perfil.declara_ir1,
+	"Operaciones Relacionadas DIOR": _declara_dior,
+	"Resumen RZF-01 DGII": empresa_zona_franca,
+}
+
+
+def declaraciones_ocultas(empresas: list[str]) -> set[str]:
+	"""Declaraciones que ninguna de `empresas` presenta según su perfil tributario.
+
+	Sin empresas de RD no se oculta nada (el módulo ya está bloqueado). Con la opción *Mostrar todas las
+	declaraciones en el menú* de Configuración DGII tampoco."""
+	if not empresas or cint(frappe.db.get_single_value("Configuracion DGII", "menu_todas_declaraciones")):
+		return set()
+	return {
+		destino
+		for destino, presenta in DECLARACIONES_SEGUN_PERFIL.items()
+		if not any(presenta(c) for c in empresas)
+	}
+
+
+def filtrar_declaraciones(bootinfo):
+	"""Quita del sidebar de RD Compliance las declaraciones que no presentan las empresas del usuario.
+
+	Solo cambia lo que ve el usuario en su sesión: el sidebar guardado no se toca y los reportes siguen
+	abiertos por su ruta. Al cambiar un perfil o la opción se borra el caché de la sesión
+	(`limpiar_menu`)."""
+	sidebar = (bootinfo.get("module_sidebars") or {}).get(SIDEBAR_RD)
+	if not sidebar:
+		return
+	ocultas = declaraciones_ocultas(bootinfo.get("empresas_rd") or [])
+	if ocultas:
+		sidebar["items"] = [i for i in sidebar["items"] if i.get("link_to") not in ocultas]
+
+
+def limpiar_menu():
+	"""El sidebar sale del `bootinfo` que Frappe guarda por usuario: se borra para que lo arme de nuevo."""
+	frappe.cache.delete_key("bootinfo")

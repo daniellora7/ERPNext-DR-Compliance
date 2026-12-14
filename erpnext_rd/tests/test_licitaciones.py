@@ -60,6 +60,36 @@ def api_falsa(ruta: str, **parametros) -> list[dict]:
 	return []
 
 
+class _SoloLaPrueba:
+	"""Patches que dejan fuera los perfiles y las ofertas reales del sitio (sin tocarlos)."""
+
+	def __init__(self):
+		from erpnext_rd.licitaciones import adjudicaciones
+
+		activos, seguidos = proveedor.activos, adjudicaciones.seguidos
+		self.parches = [
+			patch.object(
+				proveedor, "activos", side_effect=lambda **f: [n for n in activos(**f) if n == EMPRESA]
+			),
+			# Los procesos de las pruebas empiezan con _T
+			patch.object(
+				adjudicaciones, "seguidos", side_effect=lambda: [c for c in seguidos() if c.startswith("_T")]
+			),
+		]
+
+	def start(self):
+		for p in self.parches:
+			p.start()
+
+	def stop(self):
+		for p in self.parches:
+			p.stop()
+
+
+def solo_el_perfil_de_la_prueba() -> _SoloLaPrueba:
+	return _SoloLaPrueba()
+
+
 def crear_empresa():
 	"""Empresa RD de prueba (la usan también los tests de procesos)."""
 	if not frappe.db.exists("Company", EMPRESA):
@@ -118,8 +148,12 @@ class TestPerfilProveedorEstado(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.db.savepoint("proveedor_estado")
+		# Solo el perfil de la prueba, no los del sitio (sin tocarlos)
+		self.solo_la_prueba = solo_el_perfil_de_la_prueba()
+		self.solo_la_prueba.start()
 
 	def tearDown(self):
+		self.solo_la_prueba.stop()
 		frappe.db.rollback(save_point="proveedor_estado")
 		frappe.clear_document_cache(proveedor.DOCTYPE, EMPRESA)
 

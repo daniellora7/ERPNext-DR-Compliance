@@ -122,10 +122,23 @@ def seguir_adjudicaciones() -> int:
 	"""Paso 4 de la sincronización: estado y contratos de los procesos con ofertas. Devuelve los revisados."""
 	revisados = 0
 	for codigo in seguidos():
-		fila = next(iter(api_dgcp.consultar("procesos", proceso=codigo)), None)
-		proceso = procesos.guardar(fila, None, {})[0] if fila else frappe.get_doc(procesos.DOCTYPE, codigo)
-		guardar_contratos(proceso, api_dgcp.consultar("contratos", proceso=codigo))
-		resolver(proceso)
+		# Un proceso que falla queda en el Error Log y no detiene a los demás
+		frappe.db.savepoint("erpnext_rd_adjudicacion")
+		try:
+			fila = next(iter(api_dgcp.consultar("procesos", proceso=codigo)), None)
+			proceso = (
+				procesos.guardar(fila, None, {})[0] if fila else frappe.get_doc(procesos.DOCTYPE, codigo)
+			)
+			guardar_contratos(proceso, api_dgcp.consultar("contratos", proceso=codigo))
+			resolver(proceso)
+		except Exception:
+			frappe.db.rollback(save_point="erpnext_rd_adjudicacion")
+			frappe.log_error(
+				title=_("Adjudicación del proceso {0}").format(codigo),
+				reference_doctype=procesos.DOCTYPE,
+				reference_name=codigo,
+			)
+			continue
 		revisados += 1
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
 	return revisados

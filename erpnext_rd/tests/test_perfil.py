@@ -5,6 +5,7 @@ from datetime import date
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from erpnext_rd import navegacion
 from erpnext_rd.rd_compliance import perfil
 
 EMPRESA = "_Test Perfil RD"
@@ -49,6 +50,53 @@ class TestPerfilTributario(IntegrationTestCase):
 		estado = perfil.estado_empresa(EMPRESA)
 		self.assertEqual((estado["aplica"], estado["existe"]), (True, False))
 		self.assertGreater(estado["faltan"], 0)
+
+	def test_declaraciones_del_menu_segun_el_perfil(self):
+		"""El menú de RD Compliance solo muestra las declaraciones que presenta la empresa."""
+		# Sin perfil: persona jurídica del régimen ordinario
+		self.assertEqual(
+			navegacion.declaraciones_ocultas([EMPRESA]),
+			{
+				"Resumen ISC DGII",
+				"Cuadre Fiscal IR1",
+				"Operaciones Relacionadas DIOR",
+				"Resumen RZF-01 DGII",
+			},
+		)
+		perfil.guardar(
+			EMPRESA, {"tipo_contribuyente": perfil.FISICA, "isc_alcohol": 1, "partes_relacionadas": 1}
+		)
+		ocultas = navegacion.declaraciones_ocultas([EMPRESA])
+		self.assertEqual(
+			ocultas, {"Cuadre Fiscal IR2", "Estados Financieros IR-2 DGII", "Resumen RZF-01 DGII"}
+		)
+
+		# Solo cambia la sesión: el sidebar guardado conserva todas
+		bootinfo = frappe._dict(
+			empresas_rd=[EMPRESA],
+			module_sidebars={
+				navegacion.SIDEBAR_RD: {
+					"items": [{"link_to": "Formato 606 DGII"}, {"link_to": "Cuadre Fiscal IR2"}]
+				}
+			},
+		)
+		navegacion.filtrar_declaraciones(bootinfo)
+		self.assertEqual(
+			[i["link_to"] for i in bootinfo.module_sidebars[navegacion.SIDEBAR_RD]["items"]],
+			["Formato 606 DGII"],
+		)
+		self.assertTrue(
+			frappe.db.exists(
+				"Sidebar Item", {"parent": navegacion.SIDEBAR_RD, "link_to": "Cuadre Fiscal IR2"}
+			)
+		)
+
+		# Con la opción de Configuración DGII se ven todas
+		try:
+			frappe.db.set_single_value("Configuracion DGII", "menu_todas_declaraciones", 1)
+			self.assertEqual(navegacion.declaraciones_ocultas([EMPRESA]), set())
+		finally:
+			frappe.db.set_single_value("Configuracion DGII", "menu_todas_declaraciones", 0)
 
 	def test_asistente_y_requisitos(self):
 		perfil.guardar(EMPRESA, {"tamano": perfil.PEQUENA, "cierre_fiscal": "31 de diciembre", "ignorado": 1})

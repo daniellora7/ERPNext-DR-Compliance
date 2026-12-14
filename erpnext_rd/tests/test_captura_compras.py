@@ -15,6 +15,7 @@ from erpnext_rd.dgii_fiscal.validaciones import es_rnc_valido
 from erpnext_rd.ecf import esquemas, firma, recepcion
 from erpnext_rd.tests.test_ecf import certificado_de_prueba, datos_e31
 from erpnext_rd.tests.test_ecf_intercambio import dgii
+from erpnext_rd.tests.utils import config_temporal
 
 EMPRESA = "_Test Captura RD"
 RNC_EMPRESA = "130000018"
@@ -69,7 +70,7 @@ class BaseCaptura(IntegrationTestCase):
 				}
 			).insert()
 		cls.llave, cls.cert = firma.cargar_certificado(certificado_de_prueba(), "prueba")
-		frappe.db.set_single_value("Configuracion DGII", "ambiente_ecf", "TesteCF")
+		config_temporal(cls, "Configuracion DGII", "ambiente_ecf", "TesteCF")
 
 		cls.proveedor = frappe.db.get_value("Supplier", {"tax_id": RNC_PROVEEDOR}) or (
 			frappe.get_doc(
@@ -325,6 +326,28 @@ class TestCapturaCompras(BaseCaptura):
 		self.assertEqual(len(recibido.detalle), 1)
 		# El mismo e-CF otra vez es un duplicado
 		self.assertRaises(frappe.ValidationError, recepcion.cargar_xml, archivo.file_url)
+
+	def test_carga_manual_solo_lee_el_archivo_recien_subido(self):
+		"""No lee archivos de otro usuario ni adjuntos a otro documento (podrían ser privados)."""
+		antes = frappe.db.count(recepcion.RECIBIDO)
+		xml = self.xml("E310000001013", [self.linea(1, "Envase", 2500)])
+		ajeno = frappe.get_doc(
+			{"doctype": "File", "file_name": "ajeno.xml", "content": xml, "is_private": 1}
+		).insert()
+		frappe.db.set_value("File", ajeno.name, "owner", "Guest")
+		adjunto = frappe.get_doc(
+			{
+				"doctype": "File",
+				"file_name": "adjunto.xml",
+				"content": xml,
+				"is_private": 1,
+				"attached_to_doctype": "Company",
+				"attached_to_name": EMPRESA,
+			}
+		).insert()
+		for archivo in (ajeno, adjunto):
+			self.assertRaises(frappe.PermissionError, recepcion.cargar_xml, archivo.file_url)
+		self.assertEqual(frappe.db.count(recepcion.RECIBIDO), antes)
 
 	def test_empresa_no_rd_no_convierte(self):
 		recibido = self.recibir(self.xml("E310000001011", [self.linea(1, "Envase", 2500)]))

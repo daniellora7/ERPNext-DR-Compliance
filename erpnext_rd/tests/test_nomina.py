@@ -6,6 +6,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from erpnext_rd.nomina_rd import calculos, hrms_instalado
+from erpnext_rd.tests.utils import config_temporal
 
 
 def conf_2026():
@@ -165,7 +166,7 @@ class TestReciboNominaRD(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		frappe.db.set_single_value("Configuracion DGII", "aplicar_catalogo_cuentas", 1)
+		config_temporal(cls, "Configuracion DGII", "aplicar_catalogo_cuentas", 1)
 		frappe.get_doc(
 			{
 				"doctype": "Company",
@@ -355,12 +356,9 @@ class TestReciboNominaRD(IntegrationTestCase):
 		self.assertEqual((str(subsidio.desde), str(subsidio.hasta)), ("2026-10-05", "2026-10-09"))
 
 	def test_desactivado(self):
-		frappe.db.set_single_value("Configuracion Nomina RD", "calcular_deducciones", 0)
-		try:
-			recibo = self._recibo()
-			self.assertNotIn("AFP", {f.abbr for f in recibo.deductions})
-		finally:
-			frappe.db.set_single_value("Configuracion Nomina RD", "calcular_deducciones", 1)
+		config_temporal(self, "Configuracion Nomina RD", "calcular_deducciones", 0)
+		recibo = self._recibo()
+		self.assertNotIn("AFP", {f.abbr for f in recibo.deductions})
 
 	def _prestacion(self, regla: str):
 		# Ingreso 2025-01-01, salida 2026-09-30: 21 meses completos
@@ -785,7 +783,7 @@ class TestReciboNominaRD(IntegrationTestCase):
 		from erpnext_rd.nomina_rd import vacaciones
 
 		self._aislar()
-		frappe.db.set_single_value("Configuracion Nomina RD", "asignar_vacaciones", 1)
+		config_temporal(self, "Configuracion Nomina RD", "asignar_vacaciones", 1)
 		creadas = vacaciones.asignar_vacaciones("2026-03-01", [EMPRESA])
 		self.assertEqual(len(creadas), 1)
 		self.assertEqual(vacaciones.asignar_vacaciones("2026-03-01", [EMPRESA]), [])

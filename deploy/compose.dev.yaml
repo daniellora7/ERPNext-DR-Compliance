@@ -8,6 +8,7 @@ x-app-mount: &app-mount
   volumes:
     - sites:/home/frappe/frappe-bench/sites
     - logs:/home/frappe/frappe-bench/logs
+    - flow-server:/home/frappe/frappe-bench/flow-server
     - ../erpnext_rd:/home/frappe/frappe-bench/apps/erpnext_rd/erpnext_rd
 
 services:
@@ -19,4 +20,5 @@ services:
   queue-short: *app-mount
   queue-long: *app-mount
   scheduler: *app-mount
+  flow: *app-mount
   backup: *app-mount

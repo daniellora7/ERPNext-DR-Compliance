@@ -14,6 +14,7 @@ from erpnext_rd.rd_compliance import perfil
 from erpnext_rd.tests import test_isc
 from erpnext_rd.tests.test_ecf import autoridad_de_prueba, certificado_de_prueba, datos_e31
 from erpnext_rd.tests.test_isc import EMPRESA, FECHA
+from erpnext_rd.tests.utils import config_temporal
 
 SERVICIO = "_Test Servicio Contingencia"
 CONFIG = "Configuracion DGII"
@@ -42,9 +43,9 @@ def _venta(**otros):
 	return si.insert()
 
 
-def _venta_pos(**otros):
+def _venta_pos(caso, **otros):
 	"""POS Invoice de contado (modo POS Invoice del Perfil de POS), con su apertura de caja."""
-	frappe.db.set_single_value("POS Settings", "invoice_type", "POS Invoice")
+	config_temporal(caso, "POS Settings", "invoice_type", "POS Invoice")
 	empresa = frappe.get_cached_doc("Company", EMPRESA)
 	perfil_pos = frappe.db.get_value("POS Profile", {"company": EMPRESA})
 	if not perfil_pos:
@@ -70,8 +71,11 @@ def _venta_pos(**otros):
 			.insert()
 			.name
 		)
+	# La apertura de caja tiene que ser del mismo día de la factura (ERPNext v16)
+	inicio = f"{FECHA} 00:00:00"
 	if not frappe.db.exists(
-		"POS Opening Entry", {"pos_profile": perfil_pos, "status": "Open", "docstatus": 1}
+		"POS Opening Entry",
+		{"pos_profile": perfil_pos, "status": "Open", "docstatus": 1, "period_start_date": inicio},
 	):
 		frappe.get_doc(
 			{
@@ -79,7 +83,8 @@ def _venta_pos(**otros):
 				"pos_profile": perfil_pos,
 				"company": EMPRESA,
 				"user": frappe.session.user,
-				"period_start_date": now_datetime(),
+				"period_start_date": inicio,
+				"posting_date": FECHA,
 				"balance_details": [{"mode_of_payment": "Cash", "opening_amount": 0}],
 			}
 		).submit()
@@ -211,7 +216,7 @@ class TestContingencia(IntegrationTestCase):
 				"fecha_vencimiento": "2027-12-31",
 			}
 		).insert()
-		pos = _venta_pos()
+		pos = _venta_pos(self)
 		pos.submit()
 		self.assertTrue(pos.rd_ncf.startswith(pos.rd_tipo_comprobante))
 		self.assertIn(pos.name, [f["name"] for f in monitor.sin_emitir(EMPRESA, FECHA)])
@@ -251,7 +256,7 @@ class TestContingencia(IntegrationTestCase):
 				}
 			).insert()
 		self._declarar(add_days(FECHA, -1))
-		pos = _venta_pos()
+		pos = _venta_pos(self)
 		self.assertEqual(pos.rd_contingencia_ecf, 1)
 		self.assertTrue(pos.rd_tipo_comprobante.startswith("B"))
 		pos.submit()
@@ -361,7 +366,7 @@ class TestCertificadoFirmante(IntegrationTestCase):
 		autofirmado = self._firmado(certificado_de_prueba())
 		emitido = self._firmado(certificado_de_prueba(emisor=self.ca))
 		self.assertTrue(certificado_aceptable(autofirmado))
-		frappe.db.set_single_value(CONFIG, "certificados_autorizados_ecf", self.pem)
+		config_temporal(self, CONFIG, "certificados_autorizados_ecf", self.pem)
 		self.assertFalse(certificado_aceptable(autofirmado))
 		self.assertTrue(certificado_aceptable(emitido))
 		frappe.db.set_single_value(CONFIG, "certificados_autorizados_ecf", "no es un PEM")
@@ -378,3 +383,19 @@ class TestCertificadoFirmante(IntegrationTestCase):
 			for _i in range(30):
 				semilla()
 			self.assertRaises(frappe.RateLimitExceededError, semilla)
+
+	def test_tope_total_aunque_cambie_la_ip(self):
+		"""Rotar X-Forwarded-For da una IP nueva en cada petición: el tope total no depende de la IP."""
+		_metodo, semilla = receptor.RUTAS["fe/autenticacion/api/semilla"]
+		peticion = frappe._dict(method="GET")
+		with (
+			patch.object(frappe.local, "request", peticion, create=True),
+			patch.object(receptor, "TOPE_TOTAL_AUTENTICACION", 5),
+			# Un minuto propio de la prueba: el contador no arrastra peticiones de otra
+			patch.object(receptor, "_minuto", return_value=f"prueba-{frappe.generate_hash(length=10)}"),
+		):
+			for _i in range(5):
+				with patch.object(frappe.local, "request_ip", frappe.generate_hash(length=10), create=True):
+					semilla()
+			with patch.object(frappe.local, "request_ip", frappe.generate_hash(length=10), create=True):
+				self.assertRaises(frappe.RateLimitExceededError, semilla)
